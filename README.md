@@ -4,6 +4,8 @@ RaisanWall is a personal post wall for sharing finds, projects, and time-limited
 
 The app uses Astro on Cloudflare Workers, with D1 for posts, R2 for media, and KV for sessions.
 
+[Live wall](https://raisanwall.raisan.workers.dev/) · [RSS feed](https://raisanwall.raisan.workers.dev/rss.xml) · [Studio](https://raisanwall.raisan.workers.dev/studio)
+
 ## Run locally
 
 ```sh
@@ -17,6 +19,8 @@ Open the wall at http://127.0.0.1:4321 and the editor at http://127.0.0.1:4321/s
 Run `npm run build` and `npm test` to check the project.
 
 ## Deploy to Cloudflare Workers
+
+For an existing deployment, recover the `DB`, `MEDIA`, and `SESSION` values from the Worker's **Bindings** tab in the Cloudflare dashboard. Set them in your local `wrangler.jsonc` before deploying. Keep the Worker secret values in Cloudflare. For a new deployment, follow the steps below.
 
 1. Create D1, R2, and KV resources in Cloudflare.
 2. In the Wrangler configuration, set the database name and ID for DB, the bucket name for MEDIA, and the namespace ID for SESSION.
