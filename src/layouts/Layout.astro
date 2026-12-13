@@ -3,6 +3,7 @@ import '@fontsource-variable/manrope';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/ibm-plex-mono/400.css';
 import '../styles/global.css';
+import '../styles/themes.css';
 import Icon from '../components/Icon.astro';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = 'A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By Raisan.', image, studio = false } = Astro.props;
@@ -24,6 +25,7 @@ const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
     <meta property="og:url" content={canonical} />
     {image && <meta property="og:image" content={new URL(image, Astro.url.origin).href} />}
     <title>{title}</title>
+    {!studio && <script is:inline src="/wall-theme.js"></script>}
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to content</a>
@@ -34,7 +36,15 @@ const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
         <div class="header-actions">
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
-          <a class="studio-link" href="/studio"><Icon name="edit" size={15}/><span>Studio</span></a>
+          {!studio && <select class="theme-picker" id="wall-theme" aria-label="Color theme" hidden>
+            <option value="lavender">Lavender</option>
+            <option value="newsprint">Newsprint</option>
+            <option value="terminal">Terminal</option>
+            <option value="tide">Tide</option>
+            <option value="orchard">Orchard</option>
+            <option value="signal">Signal</option>
+          </select>}
+          <a class="studio-link" href="/studio" aria-label="Studio"><Icon name="edit" size={15}/><span>Studio</span></a>
         </div>
       </div>
     </header>

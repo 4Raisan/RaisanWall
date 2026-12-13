@@ -1,0 +1,98 @@
+@layer base {
+  :root[data-theme="newsprint"] {
+    --bg: #eee6d5;
+    --surface: #fff9ed;
+    --ink: #282119;
+    --muted: #665746;
+    --line: #cabba3;
+    --accent: #943729;
+    --accent-dark: #76241b;
+    --tint: #f3e3d0;
+    --display: Georgia, serif;
+    --card-radius: 2px;
+  }
+
+  :root[data-theme="terminal"] {
+    color-scheme: dark;
+    --bg: #0c120f;
+    --surface: #131e18;
+    --ink: #ecf8ef;
+    --muted: #a5bcab;
+    --line: #365343;
+    --accent: #80efad;
+    --accent-dark: #a6f7c5;
+    --tint: #20372a;
+    --on-accent: #102119;
+    --mint: #80efad;
+    --display: var(--mono);
+    --card-radius: 4px;
+  }
+
+  :root[data-theme="tide"] {
+    --bg: #e4f0fa;
+    --surface: #f7fbff;
+    --ink: #132c46;
+    --muted: #465f77;
+    --line: #afc8de;
+    --accent: #15599b;
+    --accent-dark: #104579;
+    --tint: #d9ebff;
+    --card-radius: 18px;
+  }
+
+  :root[data-theme="orchard"] {
+    --bg: #f8e9ed;
+    --surface: #fff8fa;
+    --ink: #472536;
+    --muted: #765060;
+    --line: #e0b8c5;
+    --accent: #982851;
+    --accent-dark: #751e3d;
+    --tint: #f3d8e0;
+    --display: Georgia, serif;
+    --card-radius: 24px;
+  }
+
+  :root[data-theme="signal"] {
+    --bg: #f8e56b;
+    --surface: #fffef6;
+    --ink: #181711;
+    --muted: #504c32;
+    --line: #292617;
+    --accent: #3522a0;
+    --accent-dark: #271770;
+    --tint: #fff1a3;
+    --display: 'Arial Black', var(--body);
+    --card-radius: 0px;
+    --card-border-width: 2px;
+  }
+}
+
+@layer components {
+  .theme-picker {
+    max-width: 112px;
+    min-height: 34px;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 12px;
+    cursor: pointer;
+  }
+}
+
+@layer responsive {
+  @media (max-width: 580px) {
+    .theme-picker { max-width: 88px; font-size: 11px; }
+  }
+
+  @media (max-width: 380px) {
+    .site-header .header-inner:has(.theme-picker) { gap: 8px; padding-inline: 12px; }
+    .header-inner:has(.theme-picker) .brand { font-size: 17px; gap: 6px; }
+    .header-inner:has(.theme-picker) .brand-mark { width: 22px; height: 22px; }
+    .header-actions .theme-picker { max-width: 78px; }
+    .header-actions:has(.theme-picker) .studio-link { padding-inline: 7px; }
+    .header-actions:has(.theme-picker) .studio-link span { display: none; }
+  }
+}
