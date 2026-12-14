@@ -1,7 +1,7 @@
 (() => {
   const key = 'raisanwall-theme';
   const root = document.documentElement;
-  const themes = ['lavender', 'newsprint', 'terminal', 'tide', 'orchard', 'signal'];
+  const themes = ['lavender', 'newsprint', 'terminal', 'tide', 'orchard', 'signal', 'signal-yellow'];
   let selected = 'terminal';
   try {
     const saved = localStorage.getItem(key);

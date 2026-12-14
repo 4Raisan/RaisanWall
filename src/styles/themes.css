@@ -75,6 +75,19 @@
   :root[data-theme="tide"] { --display: 'Segoe UI', sans-serif; --card-radius: 22px; }
   :root[data-theme="orchard"] { --bg: #e7efd9; --surface: #fffef5; --ink: #26351c; --muted: #516446; --line: #c6d5b9; --accent: #3b6923; --accent-dark: #2e541a; --tint: #e1ecd3; --card-radius: 24px; }
   :root[data-theme="signal"] { --bg: #f4f4ef; --accent: #b11b1b; --accent-dark: #8e1515; --tint: #f8e4e1; --note-shadow: 3px 3px 0 #181711; --note-lift: 6px 7px 0 #181711; }
+  :root[data-theme="signal-yellow"] {
+    --bg: #f8e56b;
+    --surface: #fffef6;
+    --ink: #181711;
+    --muted: #504c32;
+    --line: #292617;
+    --accent: #3522a0;
+    --accent-dark: #271770;
+    --tint: #fff1a3;
+    --display: 'Arial Black', var(--body);
+    --card-radius: 0px;
+    --card-border-width: 2px;
+  }
 }
 
 @layer responsive {
@@ -95,6 +108,7 @@
   [data-theme-button="tide"] { --swatch: #408fc3; }
   [data-theme-button="orchard"] { --swatch: #7eab53; }
   [data-theme-button="signal"] { --swatch: #e93737; }
+  [data-theme-button="signal-yellow"] { --swatch: linear-gradient(135deg, #f8e56b 55%, #181711 55%); }
 
   :root[data-theme] .category-label { background: var(--tint); color: var(--accent-dark); }
   :root[data-theme] .mini-avatar { background: var(--tint); color: var(--accent-dark); }
