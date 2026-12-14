@@ -1,0 +1,12 @@
+---
+import BrandTile from './BrandTile.astro';
+import { legacyCoverBrands } from '../lib/cover-brands';
+
+interface Props { title: string; image: string | null; small?: boolean }
+const { title, image, small } = Astro.props;
+---
+{image
+  ? <span class:list={['note-banner-mark', { 'legacy-mark': legacyCoverBrands[image], 'small-mark': small }]}>
+      <img src={image} alt="" width={small ? 32 : 48} height={small ? 32 : 48} loading="lazy" decoding="async"/>
+    </span>
+  : <BrandTile title={title} small={small}/>}

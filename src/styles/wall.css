@@ -20,6 +20,26 @@
   .ending-note:hover { transform: translateY(-3px); }
   .ending-count { padding: 3px 6px; border-radius: 4px; background: var(--deadline-bg, var(--tint)); color: var(--deadline-ink, var(--accent-dark)); font-size: 10px; white-space: nowrap; }
 
+  .with-hot-offers { display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 16px; }
+  .hot-offers { align-self: start; margin-top: 18px; }
+  .hot-offers h2 { font-size: 14px; margin-bottom: 6px; }
+  .hot-offers h2 svg { color: var(--accent); }
+  .hot-offers ul { list-style: none; padding: 0; margin: 0; }
+  .hot-offer-link {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    padding: 7px 4px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .hot-offer-link:hover { color: var(--accent-dark); background: var(--tint); }
+  .note-banner-mark.small-mark { width: 32px; }
+
   .feed-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 18px 0 14px; color: var(--muted); font-size: 12px; }
   .feed-heading h2 { color: var(--ink); font-size: 18px; overflow-wrap: anywhere; }
   .sample-label { margin-left: auto; }
@@ -103,6 +123,9 @@
   .list-view .note-excerpt { -webkit-line-clamp: 2; }
   [data-theme="signal"] .wall-note h3 { text-transform: uppercase; }
   @media (max-width: 1100px) {
+    .with-hot-offers { display: block; }
+    .hot-offers ul { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px; margin-inline: -4px; }
+    .hot-offers li { flex: 0 0 170px; }
     .wall-main #post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ending-row { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
   }

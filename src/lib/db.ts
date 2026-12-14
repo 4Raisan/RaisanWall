@@ -5,6 +5,9 @@ import { mediaWritable, referencedMedia } from './offer-lifecycle';
 interface PostRow extends Omit<Post, 'tags' | 'pinned'> { tags: string; pinned: number }
 function toPost(row: PostRow): Post { return { ...row, tags: JSON.parse(row.tags), pinned: row.pinned === 1 }; }
 const visible = "status IN ('published', 'scheduled') AND published_at IS NOT NULL AND julianday(published_at) <= julianday(?)";
+const activeOffers = `category = 'Offers' AND ${visible}
+  AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
+  AND (offer_end IS NULL OR julianday(offer_end) > julianday(?))`;
 
 export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<PostsResult> {
   const options = validateQuery(query);
@@ -41,13 +44,23 @@ export async function getEndingOffers(db: D1Database, excluded: string[], now = 
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
     SELECT slug, title, offer_end FROM posts
-    WHERE category = 'Offers' AND ${visible}
-      AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
-      AND julianday(offer_end) > julianday(?)
+    WHERE ${activeOffers}
+      AND offer_end IS NOT NULL
       AND id NOT IN (SELECT value FROM json_each(?))
     ORDER BY julianday(offer_end), id
     LIMIT 3
   `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end'>>();
+  return results;
+}
+
+export async function getHotOffers(db: D1Database, now = new Date()) {
+  const timestamp = now.toISOString();
+  const { results } = await db.prepare(`
+    SELECT slug, title, cover_image, pinned FROM posts
+    WHERE ${activeOffers}
+    ORDER BY pinned DESC, julianday(published_at) DESC, id DESC
+    LIMIT 5
+  `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image'> & { pinned: number }>();
   return results;
 }
 

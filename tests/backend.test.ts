@@ -6,7 +6,7 @@ import type { APIRoute } from 'astro';
 import type { Env, Post } from '../src/lib/types';
 import { constantTimeEqual, createSession, hashedClientKey, isAuthenticated, requireAuth, SESSION_COOKIE, SESSION_SECONDS, sessionCookie, verifySession } from '../src/lib/auth';
 import { deriveExcerpt, renderContent } from '../src/lib/content';
-import { clearLoginAttempts, createPost, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost } from '../src/lib/db';
+import { clearLoginAttempts, createPost, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost } from '../src/lib/db';
 import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
 import { GET as detailPost, PATCH as patchPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
@@ -257,6 +257,18 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
   let env: Env;
   beforeEach(() => { ({ db, sqlite } = memoryD1()); env = environment({ DB: db }); });
   afterEach(() => { sqlite.close(); vi.useRealTimers(); vi.restoreAllMocks(); });
+  it('ranks pinned active offers separately from offers with the nearest deadlines', async () => {
+    const offer = { ...base, category: 'Offers', status: 'published', published_at: '2026-12-01' };
+    await createPost(db, validatePost({ ...offer, slug: 'featured-open-ended', pinned: true }));
+    await createPost(db, validatePost({ ...offer, slug: 'ends-later', published_at: '2026-12-10', offer_end: '2026-12-28' }));
+    const soon = await createPost(db, validatePost({ ...offer, slug: 'ends-soon', offer_end: '2026-12-18' }));
+    await createPost(db, validatePost({ ...offer, slug: 'expired', pinned: true, offer_end: '2026-12-14' }));
+    await createPost(db, validatePost({ ...offer, slug: 'upcoming', pinned: true, offer_start: '2026-12-16' }));
+    const now = new Date('2026-12-15T00:00:00Z');
+    expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['featured-open-ended', 'ends-later', 'ends-soon']);
+    expect((await getEndingOffers(db, [], now)).map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
+    expect((await getEndingOffers(db, [soon.id], now)).map(post => post.slug)).toEqual(['ends-later']);
+  });
   async function seed() {
     const published = await createPost(db, validatePost({ ...base, slug: 'published', category: 'Apps', tags: ['useful'], status: 'published', published_at: '2020-01-01' }));
     const scheduled = await createPost(db, validatePost({ ...base, slug: 'scheduled', status: 'scheduled', published_at: '2099-01-01' }));

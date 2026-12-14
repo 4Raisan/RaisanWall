@@ -3,7 +3,8 @@ import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import WallNote from '../components/WallNote.astro';
 import BrandTile from '../components/BrandTile.astro';
-import { getEndingOffers, getPosts, getSettings } from '../lib/db';
+import PostMark from '../components/PostMark.astro';
+import { getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
 import { categories, categoryIcons } from '../lib/display';
 import '../styles/wall.css';
 
@@ -16,9 +17,10 @@ const sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
 const rawPage = Number(params.get('page'));
 const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000 ? rawPage : 1;
 const now = new Date();
-const [result, settings] = await Promise.all([
+const [result, settings, hotOffers] = await Promise.all([
   getPosts(db, { category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
+  getHotOffers(db, now),
 ]);
 const filtered = Boolean(category || q || tag);
 const ending = await getEndingOffers(db, result.posts.slice(0, 4).map(post => post.id), now);
@@ -69,24 +71,37 @@ function countdown(deadline: string | null) {
         </a>)}
       </div>
     </section>}
-    <section class="feed-section" aria-labelledby="feed-title">
-      <div class="feed-heading">
-        <h2 id="feed-title" tabindex="-1">{title}</h2>
-        <span aria-live="polite">{result.total} {result.total === 1 ? 'post' : 'posts'}</span>
-        {result.posts.some(post => post.tags.includes('sample')) && <span class="sample-label">Includes local sample posts</span>}
-      </div>
-      <div class="post-grid" id="post-grid">
-        {result.posts.map(post => <WallNote post={post}/>)}
-      </div>
-      {result.posts.length === 0 && <div class="empty-state">
-        <h2>{filtered ? 'Nothing here just yet.' : 'Every wall starts with one post.'}</h2>
-        <a class="button subtle" data-wall-link={filtered ? '' : undefined} href={filtered ? '/' : '/studio'}>{filtered ? 'Explore everything' : 'Open Studio'}</a>
-      </div>}
-      {result.pages > 1 && <nav class="pagination" aria-label="Pagination">
-        {page > 1 ? <a class="button subtle" data-wall-page href={wallLink('page', String(page - 1))}><Icon name="back" size={16}/>Previous</a> : <span></span>}
-        <span>Page {page} of {result.pages}</span>
-        {page < result.pages ? <a class="button subtle" data-wall-page href={wallLink('page', String(page + 1))}>Next<Icon name="arrow" size={16}/></a> : <span></span>}
-      </nav>}
-    </section>
+    <div class:list={['wall-feed-layout', { 'with-hot-offers': hotOffers.length > 0 }]}>
+      {hotOffers.length > 0 && <aside class="hot-offers" aria-labelledby="hot-offers-title">
+        <h2 id="hot-offers-title"><Icon name="spark" size={15}/> Hot offers</h2>
+        <ul>
+          {hotOffers.map(offer => <li>
+            <a href={`/post/${offer.slug}`} class="hot-offer-link">
+              <PostMark title={offer.title} image={offer.cover_image} small/>
+              <span>{offer.title}{offer.pinned === 1 && <span class="sr-only"> (pinned)</span>}</span>
+            </a>
+          </li>)}
+        </ul>
+      </aside>}
+      <section class="feed-section" aria-labelledby="feed-title">
+        <div class="feed-heading">
+          <h2 id="feed-title" tabindex="-1">{title}</h2>
+          <span aria-live="polite">{result.total} {result.total === 1 ? 'post' : 'posts'}</span>
+          {result.posts.some(post => post.tags.includes('sample')) && <span class="sample-label">Includes local sample posts</span>}
+        </div>
+        <div class="post-grid" id="post-grid">
+          {result.posts.map(post => <WallNote post={post}/>)}
+        </div>
+        {result.posts.length === 0 && <div class="empty-state">
+          <h2>{filtered ? 'Nothing here just yet.' : 'Every wall starts with one post.'}</h2>
+          <a class="button subtle" data-wall-link={filtered ? '' : undefined} href={filtered ? '/' : '/studio'}>{filtered ? 'Explore everything' : 'Open Studio'}</a>
+        </div>}
+        {result.pages > 1 && <nav class="pagination" aria-label="Pagination">
+          {page > 1 ? <a class="button subtle" data-wall-page href={wallLink('page', String(page - 1))}><Icon name="back" size={16}/>Previous</a> : <span></span>}
+          <span>Page {page} of {result.pages}</span>
+          {page < result.pages ? <a class="button subtle" data-wall-page href={wallLink('page', String(page + 1))}>Next<Icon name="arrow" size={16}/></a> : <span></span>}
+        </nav>}
+      </section>
+    </div>
   </main>
 </Layout>

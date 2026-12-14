@@ -1,5 +1,5 @@
 ---
-import BrandTile from './BrandTile.astro';
+import PostMark from './PostMark.astro';
 import Icon from './Icon.astro';
 import type { Post } from '../lib/types';
 import { categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
@@ -13,11 +13,7 @@ const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries
 ---
 <article class="wall-note" data-note-id={post.id}>
   <div class="note-banner">
-    {post.cover_image
-      ? <span class:list={['note-banner-mark', { 'legacy-mark': brand }]}>
-          <img src={post.cover_image} alt="" width="48" height="48" loading="lazy" decoding="async"/>
-        </span>
-      : <BrandTile title={post.title}/>}
+    <PostMark title={post.title} image={post.cover_image}/>
     {brand
       ? <span class="note-brand-name">{brand}</span>
       : <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}
