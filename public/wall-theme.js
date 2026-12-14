@@ -1,33 +1,25 @@
 (() => {
   const key = 'raisanwall-theme';
   const root = document.documentElement;
-  let saved;
-
+  const themes = ['lavender', 'newsprint', 'terminal', 'tide', 'orchard', 'signal'];
+  let selected = 'terminal';
   try {
-    saved = localStorage.getItem(key);
-  } catch {
-    // The picker still works for this page when storage is unavailable.
-  }
-  if (saved) root.dataset.theme = saved;
+    const saved = localStorage.getItem(key);
+    if (themes.includes(saved)) selected = saved;
+  } catch {}
+  root.dataset.theme = selected;
 
   document.addEventListener('DOMContentLoaded', () => {
-    const picker = document.querySelector('#wall-theme');
-    if (!picker) return;
-
-    if ([...picker.options].some(option => option.value === saved)) {
-      picker.value = saved;
-    } else {
-      delete root.dataset.theme;
+    const swatches = document.querySelectorAll('[data-theme-button]');
+    function apply(theme) {
+      root.dataset.theme = theme;
+      swatches.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.themeButton === theme)));
     }
-
-    picker.addEventListener('change', () => {
-      root.dataset.theme = picker.value;
-      try {
-        localStorage.setItem(key, picker.value);
-      } catch {
-        // Keep the current selection even when it cannot be saved.
-      }
-    });
-    picker.hidden = false;
+    apply(selected);
+    swatches.forEach(button => button.addEventListener('click', () => {
+      selected = button.dataset.themeButton;
+      apply(selected);
+      try { localStorage.setItem(key, selected); } catch {}
+    }));
   });
 })();

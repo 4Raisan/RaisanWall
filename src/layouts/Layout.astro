@@ -8,9 +8,10 @@ import Icon from '../components/Icon.astro';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = 'A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By Raisan.', image, studio = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
+const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'];
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme={studio ? undefined : 'terminal'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,27 +30,22 @@ const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to content</a>
-    <header class="site-header">
+    <header class:list={['site-header', { 'public-header': !studio }]}>
       <div class="header-inner">
         <a class="brand" href="/" aria-label="RaisanWall home"><span class="brand-mark"><span></span><span></span><span></span></span><span>Raisan<span class="brand-light">Wall</span><span class="brand-dot">.</span></span></a>
         <nav class="header-nav" aria-label="Main navigation"><a href="/" class:list={{ active: Astro.url.pathname === '/' }}>The wall</a><a href="/about" class:list={{ active: Astro.url.pathname === '/about' }}>About</a></nav>
         <div class="header-actions">
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
-          {!studio && <select class="theme-picker" id="wall-theme" aria-label="Color theme" hidden>
-            <option value="lavender">Lavender</option>
-            <option value="newsprint">Newsprint</option>
-            <option value="terminal">Terminal</option>
-            <option value="tide">Tide</option>
-            <option value="orchard">Orchard</option>
-            <option value="signal">Signal</option>
-          </select>}
-          <a class="studio-link" href="/studio" aria-label="Studio"><Icon name="edit" size={15}/><span>Studio</span></a>
+          {!studio && <div class="theme-swatches" role="group" aria-label="Color theme">
+            {themes.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme.toLowerCase()} title={theme} aria-label={`${theme} theme`} aria-pressed={theme === 'Terminal'}></button>)}
+          </div>}
         </div>
       </div>
+      {Astro.url.pathname === '/' && <p class="wall-tagline">A little corner of the internet, curated by Raisan — no accounts, just curiosity.</p>}
     </header>
     <slot />
-    <footer class="site-footer"><a class="footer-brand" href="/">RaisanWall<span>.</span></a><p>A personal corner of a very big internet.</p><div><a href="/rss.xml">RSS feed <Icon name="rss" size={12}/></a><a href="/about">About this wall</a><span>No accounts. Just curiosity.</span></div></footer>
+    <footer class="site-footer"><a class="footer-brand" href="/">RaisanWall<span>.</span></a><div><a href="/rss.xml">RSS feed <Icon name="rss" size={12}/></a><a href="/about">About this wall</a><a href="/studio">Studio</a></div></footer>
     <dialog id="search-dialog" class="search-dialog">
       <div class="dialog-title"><h2>Find something on the wall</h2><button class="icon-button" data-close-search aria-label="Close search"><Icon name="close"/></button></div>
       <form action="/" method="get"><label for="global-search" class="sr-only">Search posts</label><div class="search-field"><Icon name="search"/><input id="global-search" name="q" type="search" placeholder="Ideas, apps, games, and good finds…" maxlength="200" autocomplete="off"/><button class="button primary" type="submit">Search <Icon name="arrow" size={16}/></button></div></form>

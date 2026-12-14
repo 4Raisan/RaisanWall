@@ -1,0 +1,27 @@
+// These uploaded covers share the old 1200 × 630 layout with a 320 px square mark.
+// Keep the crop keyed to the image so replacement art always uses normal containment.
+export const legacyCoverBrands: Readonly<Record<string, string>> = {
+  '/media/18039390-c51a-425a-9a30-a84c1da37307.png': 'ElevenLabs',
+  '/media/24631c18-0825-4ee6-b376-895e0f55b33e.png': 'Google Antigravity',
+  '/media/3fa82f17-f6de-48eb-afc1-3ac2107a4f4b.png': 'OpenCode',
+  '/media/43547599-bdef-49eb-87a0-00dd670bf0e9.png': 'Command Code',
+  '/media/463b72f9-dcbb-4995-a14e-2baf43136457.png': 'OpenAI',
+  '/media/60313cf2-452a-4a42-94b5-e5e2c76d92b2.png': 'OpenAI Codex',
+  '/media/6f9d3035-8fed-4571-9bc0-d5352fdb90b3.png': 'KRAFTON',
+  '/media/6fd9b7b1-b143-4f2b-99ad-5abe131a684f.png': 'Voyage AI',
+  '/media/72c240f9-503b-45b6-8af0-a7016a7896df.png': 'Google AI',
+  '/media/72d33335-28c9-4f29-8592-ac7d895a2ea0.png': 'NVIDIA',
+  '/media/81e6c32b-5fe9-4a25-8181-ec795deb1d00.png': 'Grok',
+  '/media/8284e7e2-0379-4b90-8fbf-3f90f931dafc.png': 'SubQ',
+  '/media/9419427c-f175-4325-94c3-7c2c8ed493db.png': 'Pika',
+  '/media/95900366-fd8c-4185-bae9-55ca9fc3122b.png': 'Anthropic',
+  '/media/9780b3ee-cc36-4a34-9b85-20a316e45ca1.png': 'Packet.ai',
+  '/media/a35bffaa-e275-4fcf-a641-c817727ebdf9.png': 'Pinecone',
+  '/media/d5b74537-e79a-48d6-88cf-7a95ccc22052.png': 'Qoder',
+  '/media/dd11179f-bc08-44c5-aa5f-a94bf3bf2788.png': 'Meta',
+  '/media/eadcdfbf-f157-494b-a859-5d0614c311f5.png': 'Tavily',
+  '/media/ee94b6c7-8c35-4db0-977d-01019254f4a6.png': 'Daytona',
+  '/media/efd055a6-91c8-4a78-818d-26026318a40e.png': 'CoArena',
+  '/media/fb194c11-e619-4b73-9baf-ce4a8e49e913.png': 'Prized.dev',
+  '/media/ff1e1e04-8ae5-4b0d-9bf9-c857baa7212e.png': 'Z.ai',
+};

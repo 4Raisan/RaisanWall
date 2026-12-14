@@ -37,6 +37,20 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
   return row ? toPost(row) : null;
 }
 
+export async function getEndingOffers(db: D1Database, excluded: string[], now = new Date()) {
+  const timestamp = now.toISOString();
+  const { results } = await db.prepare(`
+    SELECT slug, title, offer_end FROM posts
+    WHERE category = 'Offers' AND ${visible}
+      AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
+      AND julianday(offer_end) > julianday(?)
+      AND id NOT IN (SELECT value FROM json_each(?))
+    ORDER BY julianday(offer_end), id
+    LIMIT 3
+  `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end'>>();
+  return results;
+}
+
 export async function getPostById(db: D1Database, id: string, includePrivate = false): Promise<Post | null> {
   const statement = includePrivate
     ? db.prepare('SELECT * FROM posts WHERE id = ?').bind(id)

@@ -1,38 +1,92 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
-import PostCard from '../components/PostCard.astro';
-import { getPosts, getSettings } from '../lib/db';
+import WallNote from '../components/WallNote.astro';
+import BrandTile from '../components/BrandTile.astro';
+import { getEndingOffers, getPosts, getSettings } from '../lib/db';
 import { categories, categoryIcons } from '../lib/display';
+import '../styles/wall.css';
+
 const db = Astro.locals.env.DB;
-const rawCategory = Astro.url.searchParams.get('category') || '';
-const category = categories.some(item => item === rawCategory) ? rawCategory : '';
-const q = (Astro.url.searchParams.get('q') || '').replaceAll('\0', '').slice(0, 200);
-const tag = (Astro.url.searchParams.get('tag') || '').replaceAll('\0', '').slice(0, 40);
-const sort = Astro.url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
-const rawPage = Number(Astro.url.searchParams.get('page'));
+const params = Astro.url.searchParams;
+const category = categories.find(item => item === params.get('category')) ?? '';
+const q = (params.get('q') || '').replaceAll('\0', '').slice(0, 200);
+const tag = (params.get('tag') || '').replaceAll('\0', '').slice(0, 40);
+const sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
+const rawPage = Number(params.get('page'));
 const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000 ? rawPage : 1;
+const now = new Date();
 const [result, settings] = await Promise.all([
-  getPosts(db, { category, q, tag, sort, page, limit: 8 }),
+  getPosts(db, { category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
 ]);
 const filtered = Boolean(category || q || tag);
-const pageLink = (n: number) => { const params = new URLSearchParams(Astro.url.searchParams); params.set('page', String(n)); return `/?${params}`; };
+const ending = await getEndingOffers(db, result.posts.slice(0, 4).map(post => post.id), now);
+const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
+function wallLink(key: string, value: string) {
+  const next = new URLSearchParams(params);
+  if (key !== 'page') next.delete('page');
+  if (value) next.set(key, value);
+  else next.delete(key);
+  return next.size ? `/?${next}` : '/';
+}
+function countdown(deadline: string | null) {
+  const days = Math.ceil((Date.parse(deadline || '') - now.getTime()) / 86_400_000);
+  return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
+}
 ---
 <Layout title={`${settings.site_name} — ${settings.tagline}`} description={settings.description}>
-  <main id="main" class="wall-main">
-    <nav class="category-nav" aria-label="Post categories">
-      <a href="/" aria-current={!filtered ? "page" : undefined}><Icon name="grid" size={16}/><span>Everything</span></a>
-      {categories.map(item => <a href={`/?category=${encodeURIComponent(item)}`} aria-current={category === item && !q && !tag ? "page" : undefined}><Icon name={categoryIcons[item]} size={16}/><span>{item}</span></a>)}
-    </nav>
-    {result.posts.some(post => post.tags.includes('sample')) && <div class="sample-notice"><Icon name="spark" size={14}/><span>A wall in the making. <span>These are sample posts.</span></span><a href="/studio">Make it yours<Icon name="arrow" size={13}/></a></div>}
+  <main id="main" class="wall-main" data-wall>
+    <h1 class="sr-only">RaisanWall posts</h1>
+    <div class="wall-toolbar">
+      <nav class="category-nav" aria-label="Post categories">
+        <a data-wall-category href={wallLink('category', '')} aria-current={!category ? 'page' : undefined}><Icon name="grid" size={16}/>Everything</a>
+        {categories.map(item => <a data-wall-category href={wallLink('category', item)} aria-current={category === item ? 'page' : undefined}><Icon name={categoryIcons[item]} size={16}/>{item}</a>)}
+      </nav>
+      <div class="feed-controls">
+        <form action="/" method="get" id="sort-form" data-wall-sort>
+          {category && <input type="hidden" name="category" value={category}/>}
+          {q && <input type="hidden" name="q" value={q}/>}
+          {tag && <input type="hidden" name="tag" value={tag}/>}
+          <label class="sr-only" for="sort">Sort posts</label>
+          <select id="sort" name="sort"><option value="newest" selected={sort === 'newest'}>Newest first</option><option value="oldest" selected={sort === 'oldest'}>Oldest first</option></select>
+          <noscript><button type="submit">Sort</button></noscript>
+        </form>
+        <div class="view-toggle" aria-label="Post layout" role="group">
+          <button class="view-button active" data-view="grid" aria-label="Grid view" aria-pressed="true"><Icon name="grid" size={16}/></button>
+          <button class="view-button" data-view="list" aria-label="List view" aria-pressed="false"><Icon name="list" size={17}/></button>
+        </div>
+      </div>
+    </div>
+    {(q || tag) && <a class="text-link clear-wall-filter" data-wall-link href={wallLink(q ? 'q' : 'tag', '')}>Clear {q ? 'search' : 'tag'} <Icon name="close" size={13}/></a>}
+    {ending.length > 0 && <section class="ending-offers" aria-labelledby="ending-title">
+      <h2 id="ending-title">Ending soon</h2>
+      <div class="ending-row">
+        {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
+          <BrandTile title={offer.title} small/>
+          <span>{offer.title}</span>
+          <span class="ending-count">{countdown(offer.offer_end)}</span>
+        </a>)}
+      </div>
+    </section>}
     <section class="feed-section" aria-labelledby="feed-title">
-      <div class="feed-toolbar"><h1 id="feed-title">{q ? `Results for “${q}”` : tag ? `Posts tagged #${tag}` : category || 'Fresh on the wall'}<span>{result.total}</span></h1><div class="feed-controls"><form action="/" method="get" id="sort-form">{category && <input type="hidden" name="category" value={category}/>} {q && <input type="hidden" name="q" value={q}/>} {tag && <input type="hidden" name="tag" value={tag}/>}<label class="sr-only" for="sort">Sort posts</label><select id="sort" name="sort" aria-label="Sort posts"><option value="newest" selected={sort === 'newest'}>Newest first</option><option value="oldest" selected={sort === 'oldest'}>Oldest first</option></select><noscript><button type="submit">Sort</button></noscript></form><span class="view-divider"></span><button class="view-button active" data-view="grid" aria-label="Grid view" aria-pressed="true"><Icon name="grid" size={15}/></button><button class="view-button" data-view="list" aria-label="List view" aria-pressed="false"><Icon name="list" size={17}/></button></div></div>
-      {filtered && <div class="filter-bar"><span>{q ? 'Search' : tag ? 'Topic' : 'Category'}: <strong>{q || tag || category}</strong></span><a href="/">Clear filter <Icon name="close" size={13}/></a></div>}
-      <div class="post-grid" id="post-grid">{result.posts.map((post, index) => <PostCard post={post} featured={!filtered && page === 1 && index === 0 && post.pinned}/>)}</div>
-      {result.posts.length === 0 && <div class="empty-state"><span class="empty-icon"><Icon name="search" size={28}/></span><h2>{filtered ? 'Nothing here just yet.' : 'Every wall starts with one post.'}</h2><p>{filtered ? 'Try another topic or a shorter search. There’s more on the rest of the wall.' : 'The next good discovery belongs here. Add your first post in Studio.'}</p><a class="button primary" href={filtered ? '/' : '/studio'}>{filtered ? 'Explore everything' : 'Write your first post'}<Icon name="arrow" size={16}/></a></div>}
-      {result.pages > 1 && <nav class="pagination" aria-label="Pagination">{page > 1 ? <a class="button subtle" href={pageLink(page - 1)}><Icon name="back" size={16}/>Previous</a> : <span></span>}<span>Page {page} of {result.pages}</span>{page < result.pages ? <a class="button subtle" href={pageLink(page + 1)}>Next<Icon name="arrow" size={16}/></a> : <span></span>}</nav>}
-      {result.posts.length > 0 && page === result.pages && <div class="feed-end"><span></span><Icon name="spark" size={16}/><p>You’re all caught up. Stay curious.</p><span></span></div>}
+      <div class="feed-heading">
+        <h2 id="feed-title" tabindex="-1">{title}</h2>
+        <span aria-live="polite">{result.total} {result.total === 1 ? 'post' : 'posts'}</span>
+        {result.posts.some(post => post.tags.includes('sample')) && <span class="sample-label">Includes local sample posts</span>}
+      </div>
+      <div class="post-grid" id="post-grid">
+        {result.posts.map(post => <WallNote post={post}/>)}
+      </div>
+      {result.posts.length === 0 && <div class="empty-state">
+        <h2>{filtered ? 'Nothing here just yet.' : 'Every wall starts with one post.'}</h2>
+        <a class="button subtle" data-wall-link={filtered ? '' : undefined} href={filtered ? '/' : '/studio'}>{filtered ? 'Explore everything' : 'Open Studio'}</a>
+      </div>}
+      {result.pages > 1 && <nav class="pagination" aria-label="Pagination">
+        {page > 1 ? <a class="button subtle" data-wall-page href={wallLink('page', String(page - 1))}><Icon name="back" size={16}/>Previous</a> : <span></span>}
+        <span>Page {page} of {result.pages}</span>
+        {page < result.pages ? <a class="button subtle" data-wall-page href={wallLink('page', String(page + 1))}>Next<Icon name="arrow" size={16}/></a> : <span></span>}
+      </nav>}
     </section>
   </main>
 </Layout>

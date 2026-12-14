@@ -1,0 +1,40 @@
+---
+import BrandTile from './BrandTile.astro';
+import Icon from './Icon.astro';
+import type { Post } from '../lib/types';
+import { categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
+import { legacyCoverBrands } from '../lib/cover-brands';
+
+const { post } = Astro.props as { post: Post };
+const brand = post.cover_image ? legacyCoverBrands[post.cover_image] : undefined;
+const offer = post.category === 'Offers' || post.offer_end || post.offer_start ? offerState(post.offer_start, post.offer_end) : null;
+const excerpt = post.excerpt.replace(/^(?:\s*No (?:claim )?(?:deadline|expiry|expiration)(?: (?:date|has been|was))* (?:announced|listed|specified|published|provided|stated)\s*[.!:–—-]*\s*)+/i, '').trim();
+const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries()].slice(0, 2);
+---
+<article class="wall-note" data-note-id={post.id}>
+  <div class="note-banner">
+    {post.cover_image
+      ? <span class:list={['note-banner-mark', { 'legacy-mark': brand }]}>
+          <img src={post.cover_image} alt="" width="48" height="48" loading="lazy" decoding="async"/>
+        </span>
+      : <BrandTile title={post.title}/>}
+    {brand
+      ? <span class="note-brand-name">{brand}</span>
+      : <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}
+  </div>
+  <div class="note-meta">
+    {post.pinned && <span class="note-pinned" title="Pinned"><Icon name="pin" size={14}/><span class="sr-only">Pinned</span></span>}
+    <span class="category-label"><Icon name={categoryIcons[post.category]} size={13}/>{post.category}</span>
+    <time datetime={post.published_at || undefined}>{relativeDate(post.published_at)}</time>
+  </div>
+  {brand && <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}
+  {excerpt && <p class="note-excerpt">{excerpt}</p>}
+  <div class="note-badges">
+    {offer && <span class:list={['note-badge', offer.toLowerCase()]}>{offer}</span>}
+    {post.offer_end && <span class="note-badge deadline">{offer === 'Expired' ? 'Ended' : 'Ends'} {dateLabel(post.offer_end)}</span>}
+  </div>
+  <div class="note-foot">
+    <div class="note-tags">{tags.map(([label, tag]) => <a href={`/?tag=${encodeURIComponent(tag)}`} data-wall-link>#{label}</a>)}</div>
+    <span class="open-hint" aria-hidden="true">Take it off the wall <Icon name="arrow" size={14}/></span>
+  </div>
+</article>
