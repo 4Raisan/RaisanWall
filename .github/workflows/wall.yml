@@ -1,0 +1,63 @@
+name: Check and deploy RaisanWall
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: wall-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Configure production bindings
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import ts from 'typescript';
+          const path = 'wrangler.jsonc';
+          const { config, error } = ts.readConfigFile(path, ts.sys.readFile);
+          const { D1_DATABASE_ID, KV_NAMESPACE_ID } = process.env;
+          if (error || config.name !== 'raisanwall' || !D1_DATABASE_ID || !KV_NAMESPACE_ID) {
+            throw new Error('Check Wrangler configuration and binding secrets');
+          }
+          config.d1_databases.find(b => b.binding === 'DB').database_id = D1_DATABASE_ID;
+          config.kv_namespaces.find(b => b.binding === 'SESSION').id = KV_NAMESPACE_ID;
+          fs.writeFileSync(path, JSON.stringify(config, null, 2));
+          NODE
+      - run: npm run build
+      - name: Deploy to Cloudflare Workers
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
+          npm exec -- wrangler deploy --message "GitHub $GITHUB_SHA"
+      - name: Check live wall and feed
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          for path in / /rss.xml; do
+            curl --fail --silent --show-error --retry 3 --max-time 30 "https://raisanwall.raisan.workers.dev$path" -o /dev/null
+          done
