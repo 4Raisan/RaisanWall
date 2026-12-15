@@ -20,6 +20,14 @@ Run `npm run build` and `npm test` to check the project.
 
 ## Deploy to Cloudflare Workers
 
+GitHub Actions runs tests, Astro checks and a build on pull requests. Pushes to `main` also deploy the checked build and probe the live wall and RSS feed. To redeploy, run **Check and deploy RaisanWall** on `main` from the Actions tab.
+
+Set repository Actions secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (scoped to deploy this Worker), `D1_DATABASE_ID` and `KV_NAMESPACE_ID`. Keep the placeholder IDs in Git. The workflow fills them in before building on the runner. Worker secrets and remote database migrations are managed separately.
+
+On Windows, `deploy-wall.bat --check` tests and builds the latest pushed `main` in a temporary directory. Run `deploy-wall.bat` without arguments for a manual deployment using local Wrangler credentials and bindings.
+
+### Manual setup
+
 For an existing deployment, recover the `DB`, `MEDIA`, and `SESSION` values from the Worker's **Bindings** tab in the Cloudflare dashboard. Set them in your local `wrangler.jsonc` before deploying. Keep the Worker secret values in Cloudflare. For a new deployment, follow the steps below.
 
 1. Create D1, R2, and KV resources in Cloudflare.
