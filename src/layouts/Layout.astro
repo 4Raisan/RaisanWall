@@ -5,8 +5,9 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '../styles/global.css';
 import '../styles/themes.css';
 import Icon from '../components/Icon.astro';
+import { authorCredit, authorName } from '../lib/author';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
-const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = 'A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By Raisan.', image, studio = false } = Astro.props;
+const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
 const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal', 'Signal Yellow'];
 ---
@@ -17,6 +18,7 @@ const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#7454db" />
     <meta name="description" content={description} />
+    <meta name="author" content={authorName} />
     {studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
@@ -43,7 +45,7 @@ const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'
           </div>}
         </div>
       </div>
-      {Astro.url.pathname === '/' && <p class="wall-tagline">A little corner of the internet, curated by Raisan — no accounts, just curiosity.</p>}
+      {Astro.url.pathname === '/' && <p class="wall-tagline">A little corner of the internet, curated by {authorCredit} — no accounts, just curiosity.</p>}
     </header>
     <slot />
     <footer class="site-footer"><a class="footer-brand" href="/">RaisanWall<span>.</span></a><div><a href="/rss.xml">RSS feed <Icon name="rss" size={12}/></a><a href="/about">About this wall</a><a href="/studio">Studio</a></div></footer>
