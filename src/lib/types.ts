@@ -71,3 +71,25 @@ export interface Stats {
   last_updated: string | null;
   categories: { category: string; count: number }[];
 }
+
+/** One row in the public coding-agent ranking. Rank is the array position, starting at 1. */
+export interface RankingItem {
+  name: string;
+  note: string;
+  tag: string;
+}
+
+/** Thoughts leaderboard. `updated_at` is null until somebody saves over the built-in default. */
+export interface CodingAgentRanking {
+  title: string;
+  best_brain: string;
+  items: RankingItem[];
+  updated_at: string | null;
+}
+
+export interface RankingWrite {
+  title: string;
+  best_brain: string;
+  items: RankingItem[];
+  expected_updated_at: string | null | undefined;
+}

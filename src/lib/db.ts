@@ -1,5 +1,6 @@
-import { CATEGORIES, type Post, type PostQuery, type PostsResult, type Settings, type Stats, type ValidatedPost } from './types';
-import { HttpError, validateQuery } from './validation';
+import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
+import { CATEGORIES, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
+import { HttpError, parseStoredRanking, validateQuery } from './validation';
 import { mediaWritable, referencedMedia } from './offer-lifecycle';
 
 interface PostRow extends Omit<Post, 'tags' | 'pinned'> { tags: string; pinned: number }
@@ -129,6 +130,46 @@ export async function getSettings(db: D1Database): Promise<Settings> {
   const rows = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>();
   for (const row of rows.results) if (Object.hasOwn(defaults, row.key)) defaults[row.key as keyof Settings] = row.value;
   return defaults;
+}
+
+/** Reads the saved ranking. Throws if the database is unavailable. Unreadable JSON uses the built-in list. */
+export async function readCodingAgentRanking(db: D1Database): Promise<CodingAgentRanking> {
+  const row = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(CODING_AGENT_RANKING_KEY).first<{ value: string }>();
+  if (!row) return defaultCodingAgentRanking();
+  return parseStoredRanking(row.value) ?? defaultCodingAgentRanking();
+}
+
+/** Public ranking. Missing, unreadable, or unavailable storage falls back to the built-in list. */
+export async function getCodingAgentRanking(db: D1Database): Promise<CodingAgentRanking> {
+  try { return await readCodingAgentRanking(db); }
+  catch { return defaultCodingAgentRanking(); }
+}
+
+/** Upsert the ranking JSON. Other settings rows and every post are left untouched. */
+export async function saveCodingAgentRanking(db: D1Database, draft: RankingWrite): Promise<CodingAgentRanking> {
+  const row = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(CODING_AGENT_RANKING_KEY).first<{ value: string }>();
+  const currentUpdated = row ? (parseStoredRanking(row.value)?.updated_at ?? null) : null;
+  if (draft.expected_updated_at !== undefined && draft.expected_updated_at !== currentUpdated) {
+    throw new HttpError('Ranking has changed. Reload and try again.', 409);
+  }
+  const previous = Date.parse(currentUpdated ?? '');
+  const updated_at = new Date(Math.max(Date.now(), (Number.isFinite(previous) ? previous : 0) + (row ? 1 : 0))).toISOString();
+  const stored: CodingAgentRanking = { title: draft.title, best_brain: draft.best_brain, items: draft.items, updated_at };
+  const payload = JSON.stringify(stored);
+  if (!row) {
+    try {
+      await db.prepare('INSERT INTO settings(key, value) VALUES (?, ?)').bind(CODING_AGENT_RANKING_KEY, payload).run();
+    } catch (error) {
+      if (error instanceof Error && /UNIQUE constraint failed/i.test(`${error.message} ${error.cause ?? ''}`)) {
+        throw new HttpError('Ranking has changed. Reload and try again.', 409);
+      }
+      throw error;
+    }
+    return stored;
+  }
+  const updated = await db.prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?').bind(payload, CODING_AGENT_RANKING_KEY, row.value).run();
+  if (!updated.meta.changes) throw new HttpError('Ranking has changed. Reload and try again.', 409);
+  return stored;
 }
 
 export async function updateSettings(db: D1Database, data: Partial<Settings>): Promise<Settings> {

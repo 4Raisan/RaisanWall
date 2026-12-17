@@ -1,5 +1,6 @@
 import { deriveExcerpt } from './content';
-import { CATEGORIES, FORMATS, STATUSES, type Post, type PostQuery, type Settings, type ValidatedPost } from './types';
+import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
+import { CATEGORIES, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedPost } from './types';
 
 export class HttpError extends Error {
   constructor(message: string, public status = 400) { super(message); this.name = 'HttpError'; }
@@ -181,6 +182,87 @@ export function queryFromUrl(url: URL, studio: boolean): PostQuery {
     limit: p.has('limit') ? Number(p.get('limit')) : undefined,
     status: studio ? p.get('status') || undefined : undefined, studio,
   };
+}
+
+function singleLine(value: unknown, name: string, max: number, required = false): string {
+  const result = text(value, name, max, required);
+  if (/[\u0000-\u001f\u007f]/.test(result)) throw new HttpError(`${name} must be a single line.`);
+  return result;
+}
+
+function optionalLine(value: unknown, name: string, max: number): string {
+  if (value === undefined || value === null || value === '') return '';
+  return singleLine(value, name, max, false);
+}
+
+function rankingItems(value: unknown): RankingItem[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > RANKING_LIMITS.items) {
+    throw new HttpError(`items must be an array of 1–${RANKING_LIMITS.items} platforms.`);
+  }
+  const seen = new Set<string>();
+  return value.map(entry => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new HttpError('Each ranking item must be an object with a name.');
+    const item = entry as Record<string, unknown>;
+    const name = singleLine(item.name, 'name', RANKING_LIMITS.name, true);
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new HttpError('Each platform name must be unique.');
+    seen.add(key);
+    return {
+      name,
+      note: optionalLine(item.note, 'note', RANKING_LIMITS.note),
+      tag: optionalLine(item.tag, 'tag', RANKING_LIMITS.tag),
+    };
+  });
+}
+
+/**
+ * PUT requires `items` and keeps title or best_brain when those keys are omitted.
+ * PATCH applies only the keys that are present. `best_brain: ""` or null hides the callout.
+ * Rank is the array order. `expected_updated_at` is optional on both methods.
+ */
+export function validateRankingUpdate(input: unknown, existing: CodingAgentRanking, mode: 'put' | 'patch'): RankingWrite {
+  const data = objectInput(input);
+  const hasTitle = Object.hasOwn(data, 'title');
+  const hasBrain = Object.hasOwn(data, 'best_brain');
+  const hasItems = Object.hasOwn(data, 'items');
+  if (mode === 'put' && !hasItems) throw new HttpError('items is required.');
+  if (mode === 'patch' && !hasTitle && !hasBrain && !hasItems) throw new HttpError('No supported ranking fields were supplied.');
+  let expected_updated_at: string | null | undefined;
+  if (Object.hasOwn(data, 'expected_updated_at')) {
+    const expected = data.expected_updated_at;
+    if (expected !== null && typeof expected !== 'string') throw new HttpError('expected_updated_at must be an ISO date or null.');
+    if (typeof expected === 'string' && (expected.length > 40 || !Number.isFinite(Date.parse(expected)))) throw new HttpError('expected_updated_at must be an ISO date or null.');
+    expected_updated_at = expected;
+  }
+  const title = hasTitle ? singleLine(data.title, 'title', RANKING_LIMITS.title, true) : existing.title;
+  let best_brain = existing.best_brain;
+  if (hasBrain) {
+    best_brain = data.best_brain === null || data.best_brain === ''
+      ? ''
+      : singleLine(data.best_brain, 'best_brain', RANKING_LIMITS.bestBrain, true);
+  }
+  const items = hasItems ? rankingItems(data.items) : existing.items.map(item => ({ ...item }));
+  return { title, best_brain, items, expected_updated_at };
+}
+
+/** Returns null when the stored settings value is missing fields or no longer valid. */
+export function parseStoredRanking(value: string): CodingAgentRanking | null {
+  try {
+    const data: unknown = JSON.parse(value);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const record = data as Record<string, unknown>;
+    if (record.updated_at !== null && record.updated_at !== undefined && typeof record.updated_at !== 'string') return null;
+    const draft = validateRankingUpdate({
+      title: record.title,
+      best_brain: record.best_brain,
+      items: record.items,
+    }, defaultCodingAgentRanking(), 'put');
+    const updated_at = typeof record.updated_at === 'string' ? record.updated_at : null;
+    if (updated_at !== null && !Number.isFinite(Date.parse(updated_at))) return null;
+    return { title: draft.title, best_brain: draft.best_brain, items: draft.items, updated_at };
+  } catch {
+    return null;
+  }
 }
 
 export function validatePreview(input: unknown): { body: string; format: 'markdown' | 'html' } {

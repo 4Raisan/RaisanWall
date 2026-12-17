@@ -2,9 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import WallNote from '../components/WallNote.astro';
+import AgentRanking from '../components/AgentRanking.astro';
 import BrandTile from '../components/BrandTile.astro';
 import PostMark from '../components/PostMark.astro';
-import { getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
+import { getCodingAgentRanking, getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
 import { categories, categoryIcons } from '../lib/display';
 import '../styles/wall.css';
 
@@ -17,10 +18,12 @@ const sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
 const rawPage = Number(params.get('page'));
 const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000 ? rawPage : 1;
 const now = new Date();
-const [result, settings, hotOffers] = await Promise.all([
+const showRanking = category === 'Thoughts' && !q && !tag;
+const [result, settings, hotOffers, ranking] = await Promise.all([
   getPosts(db, { category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
   getHotOffers(db, now),
+  showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
 ]);
 const filtered = Boolean(category || q || tag);
 const ending = await getEndingOffers(db, result.posts.slice(0, 4).map(post => post.id), now);
@@ -61,6 +64,7 @@ function countdown(deadline: string | null) {
       </div>
     </div>
     {(q || tag) && <a class="text-link clear-wall-filter" data-wall-link href={wallLink(q ? 'q' : 'tag', '')}>Clear {q ? 'search' : 'tag'} <Icon name="close" size={13}/></a>}
+    {showRanking && ranking && <AgentRanking ranking={ranking}/>}
     {ending.length > 0 && <section class="ending-offers" aria-labelledby="ending-title">
       <h2 id="ending-title">Ending soon</h2>
       <div class="ending-row">
