@@ -6,8 +6,9 @@ import type { APIRoute } from 'astro';
 import type { Env, Post } from '../src/lib/types';
 import { constantTimeEqual, createSession, hashedClientKey, isAuthenticated, requireAuth, SESSION_COOKIE, SESSION_SECONDS, sessionCookie, verifySession } from '../src/lib/auth';
 import { deriveExcerpt, renderContent } from '../src/lib/content';
-import { clearLoginAttempts, createPost, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost } from '../src/lib/db';
-import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
+import { clearLoginAttempts, createPost, getCodingAgentRanking, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost, updateSettings } from '../src/lib/db';
+import { defaultCodingAgentRanking } from '../src/lib/ranking';
+import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
 import { GET as detailPost, PATCH as patchPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
 import { POST as login } from '../src/pages/api/auth/login';
@@ -19,6 +20,7 @@ import { POST as upload } from '../src/pages/api/media';
 import { GET as rss, xmlEscape } from '../src/pages/rss.xml';
 import { GET as sitemap, sitemapXml } from '../src/pages/sitemap.xml';
 import { GET as getMedia, HEAD as headMedia } from '../src/pages/media/[...key]';
+import { GET as getRanking, PATCH as patchRanking, PUT as putRanking } from '../src/pages/api/rankings/coding-agents';
 
 const base = { title: 'Hello, World!', body: '# Hello\n\nA useful **post** & more.' };
 const environment = (overrides: Partial<Env> = {}): Env => ({
@@ -127,6 +129,17 @@ describe('post and settings validation', () => {
     expect(validateUrl('/art/cover.svg', 'cover', true)).toBe('/art/cover.svg');
     expect(validateUrl('https://example.com/a?q=b')).toBe('https://example.com/a?q=b');
     expect(() => validateUrl('/art/cover.png')).toThrow();
+  });
+  it('rejects a ranking that is empty, duplicated, or not a single line', () => {
+    const existing = defaultCodingAgentRanking();
+    expect(() => validateRankingUpdate({}, existing, 'put')).toThrow(/items is required/);
+    expect(validateRankingUpdate({ best_brain: 'Only a callout' }, existing, 'patch')).toMatchObject({ best_brain: 'Only a callout', items: existing.items });
+    expect(() => validateRankingUpdate({}, existing, 'patch')).toThrow(/No supported ranking fields/);
+    expect(() => validateRankingUpdate({ items: [] }, existing, 'put')).toThrow(/1–8/);
+    expect(() => validateRankingUpdate({ items: [{ name: 'Same' }, { name: 'same' }] }, existing, 'put')).toThrow(/unique/);
+    expect(() => validateRankingUpdate({ items: [{ name: 'Bad\nname' }] }, existing, 'put')).toThrow(/single line/);
+    expect(() => validateRankingUpdate({ items: ['Grok Build'] }, existing, 'put')).toThrow(/object with a name/);
+    expect(validateRankingUpdate({ items: [{ name: ' Grok Build ', tag: ' Cloud ', note: null, rank: 9 }] }, existing, 'put').items).toEqual([{ name: 'Grok Build', tag: 'Cloud', note: '' }]);
   });
   it('whitelists settings and rejects oversized and unsafe fields', () => {
     expect(validateSettings({ site_name: 'Wall', ADMIN_PASSWORD: 'never persist' })).toEqual({ site_name: 'Wall' });
@@ -399,6 +412,53 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(await (await invoke(session, req('/api/auth/session', { headers: { Cookie } }), env)).json()).toEqual({ authenticated: true });
     const exited = await invoke(logout, req('/api/auth/logout', { method: 'POST', headers: { Cookie, Origin: headers.Origin } }), env);
     expect(exited.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+  it('serves the seeded coding-agent ranking and saves a replacement without touching posts', async () => {
+    const seeded = defaultCodingAgentRanking();
+    expect(await getCodingAgentRanking(db)).toEqual(seeded);
+    expect((await invoke(getRanking, req('/api/rankings/coding-agents'), env)).headers.get('Cache-Control')).toBe('public, max-age=60');
+    const post = await createPost(db, validatePost({ ...base, status: 'published', published_at: '2020-01-01' }));
+    const postsBefore = sqlite.prepare('SELECT * FROM posts').all();
+    const settingsBefore = sqlite.prepare("SELECT key, value FROM settings WHERE key != 'coding_agent_ranking' ORDER BY key").all();
+    expect((await invoke(putRanking, jsonRequest('/api/rankings/coding-agents', { items: [{ name: 'Nope' }] }, {}, 'PUT'), env)).status).toBe(401);
+    const cookie = `${SESSION_COOKIE}=${await createSession(env.SESSION_SECRET)}`;
+    expect((await invoke(putRanking, jsonRequest('/api/rankings/coding-agents', { items: [{ name: 'Nope' }] }, { Cookie: cookie }, 'PUT'), env)).status).toBe(403);
+    const stale = await invoke(putRanking, jsonRequest('/api/rankings/coding-agents', { items: [{ name: 'Nope' }], expected_updated_at: '2020-01-01T00:00:00.000Z' }, bearer, 'PUT'), env);
+    expect(stale.status).toBe(409);
+    expect(sqlite.prepare("SELECT value FROM settings WHERE key = 'coding_agent_ranking'").get()).toBeUndefined();
+    const saved = await invoke(putRanking, jsonRequest('/api/rankings/coding-agents', {
+      items: [
+        { name: 'Codex', tag: 'Best local', note: 'Best for local work' },
+        { name: 'Grok Build', note: 'Best cloud platform (zero-friction setup, Windows cloud)' },
+      ],
+      expected_updated_at: null,
+    }, bearer, 'PUT'), env);
+    expect(saved.status).toBe(200);
+    const ranking = await saved.json() as { title: string; best_brain: string; updated_at: string; items: { name: string; note: string; tag: string }[] };
+    expect(ranking).toMatchObject({ title: seeded.title, best_brain: seeded.best_brain });
+    expect(ranking.items.map(item => item.name)).toEqual(['Codex', 'Grok Build']);
+    expect(ranking.items[1]).toEqual({ name: 'Grok Build', note: 'Best cloud platform (zero-friction setup, Windows cloud)', tag: '' });
+    expect(Number.isFinite(Date.parse(ranking.updated_at))).toBe(true);
+    const patched = await invoke(patchRanking, jsonRequest('/api/rankings/coding-agents', { best_brain: '', expected_updated_at: ranking.updated_at }, bearer, 'PATCH'), env);
+    expect(patched.status).toBe(200);
+    const cleared = await patched.json() as { best_brain: string; items: { name: string }[]; updated_at: string };
+    expect(cleared.best_brain).toBe('');
+    expect(cleared.items.map(item => item.name)).toEqual(['Codex', 'Grok Build']);
+    const conflict = await invoke(putRanking, jsonRequest('/api/rankings/coding-agents', { items: [{ name: 'Stale' }], expected_updated_at: ranking.updated_at }, { Cookie: cookie, Origin: 'https://wall.test' }, 'PUT'), env);
+    expect(conflict.status).toBe(409);
+    expect((await getCodingAgentRanking(db)).items.map(item => item.name)).toEqual(['Codex', 'Grok Build']);
+    expect((await getCodingAgentRanking(db)).updated_at).toBe(cleared.updated_at);
+    sqlite.prepare("UPDATE settings SET value = '{' WHERE key = 'coding_agent_ranking'").run();
+    expect(await getCodingAgentRanking(db)).toEqual(seeded);
+    await updateSettings(db, { site_name: 'Still RaisanWall' });
+    expect((await getSettings(db)).site_name).toBe('Still RaisanWall');
+    expect(sqlite.prepare("SELECT value FROM settings WHERE key = 'coding_agent_ranking'").get()).toEqual({ value: '{' });
+    expect(JSON.stringify(await getSettings(db))).not.toContain('Grok Build');
+    expect(sqlite.prepare('SELECT * FROM posts').all()).toEqual(postsBefore);
+    expect(sqlite.prepare("SELECT key, value FROM settings WHERE key != 'coding_agent_ranking' ORDER BY key").all()).toEqual(
+      settingsBefore.map(row => (row as { key: string }).key === 'site_name' ? { ...row, value: 'Still RaisanWall' } : row),
+    );
+    expect(await getPostById(db, post.id)).toMatchObject({ title: post.title, body: post.body });
   });
   it('records atomic page views once per visitor/path/minute without cookies', async () => {
     const now = Date.now();

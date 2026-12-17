@@ -156,4 +156,72 @@ document.getElementById('confirm-delete')?.addEventListener('click', async event
   catch (error) { document.querySelector<HTMLDialogElement>('#delete-dialog')?.close(); message('post-error', errorText(error)); }
   finally { button.disabled = false; busy = false; }
 });
+const rankingForm = document.querySelector<HTMLFormElement>('#ranking-form');
+const rankingList = document.querySelector<HTMLElement>('#ranking-items');
+if (rankingForm && rankingList) {
+  const rankingLimit = 8;
+  const rankingRows = () => [...rankingList.querySelectorAll<HTMLElement>('.ranking-item')];
+  const rankingField = (row: HTMLElement, name: string) => row.querySelector<HTMLInputElement>(`[name="${name}"]`);
+  function refreshRanking() {
+    const rows = rankingRows();
+    rows.forEach((row, index) => {
+      const legend = row.querySelector('legend');
+      if (legend) legend.textContent = `Rank ${index + 1}`;
+      const up = row.querySelector<HTMLButtonElement>('[data-rank-up]');
+      const down = row.querySelector<HTMLButtonElement>('[data-rank-down]');
+      const remove = row.querySelector<HTMLButtonElement>('[data-rank-remove]');
+      if (up) { up.disabled = index === 0; up.setAttribute('aria-label', `Move rank ${index + 1} up`); }
+      if (down) { down.disabled = index === rows.length - 1; down.setAttribute('aria-label', `Move rank ${index + 1} down`); }
+      if (remove) { remove.disabled = rows.length === 1; remove.setAttribute('aria-label', `Remove rank ${index + 1}`); }
+    });
+    const add = document.querySelector<HTMLButtonElement>('#add-ranking-item');
+    if (add) add.disabled = rows.length >= rankingLimit;
+  }
+  rankingList.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest('button');
+    const row = button?.closest<HTMLElement>('.ranking-item');
+    if (!button || !row) return;
+    if (button.hasAttribute('data-rank-up') && row.previousElementSibling) rankingList.insertBefore(row, row.previousElementSibling);
+    else if (button.hasAttribute('data-rank-down') && row.nextElementSibling) rankingList.insertBefore(row.nextElementSibling, row);
+    else if (button.hasAttribute('data-rank-remove') && rankingRows().length > 1) row.remove();
+    else return;
+    refreshRanking();
+  });
+  document.querySelector('#add-ranking-item')?.addEventListener('click', () => {
+    const rows = rankingRows();
+    if (!rows[0] || rows.length >= rankingLimit) return;
+    const clone = rows[0].cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('input').forEach(input => { input.value = ''; });
+    rankingList.appendChild(clone);
+    refreshRanking();
+    clone.querySelector<HTMLInputElement>('input')?.focus();
+  });
+  rankingForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = rankingForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    message('ranking-error');
+    const items = rankingRows().map(row => ({
+      name: rankingField(row, 'name')?.value.trim() ?? '',
+      tag: rankingField(row, 'tag')?.value.trim() ?? '',
+      note: rankingField(row, 'note')?.value.trim() ?? '',
+    }));
+    const stamp = rankingForm.elements.namedItem('updated_at');
+    const data = {
+      title: (rankingForm.elements.namedItem('title') as HTMLInputElement).value.trim(),
+      best_brain: (rankingForm.elements.namedItem('best_brain') as HTMLInputElement).value.trim(),
+      items,
+      expected_updated_at: stamp instanceof HTMLInputElement && stamp.value ? stamp.value : null,
+    };
+    try {
+      const saved = await request<{ updated_at?: string }>('/api/rankings/coding-agents', { method: 'PUT', body: JSON.stringify(data) });
+      if (stamp instanceof HTMLInputElement && typeof saved.updated_at === 'string') stamp.value = saved.updated_at;
+      toast('Ranking saved. Thoughts will refresh shortly.');
+    } catch (error) { message('ranking-error', errorText(error)); }
+    finally { button.disabled = false; refreshRanking(); }
+  });
+  refreshRanking();
+}
 try { const notice = sessionStorage.getItem('studio-notice'); if (notice) { toast(notice); sessionStorage.removeItem('studio-notice'); } } catch {}

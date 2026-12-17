@@ -1,0 +1,24 @@
+---
+import Icon from './Icon.astro';
+import type { CodingAgentRanking } from '../lib/types';
+interface Props { ranking: CodingAgentRanking }
+const { ranking } = Astro.props;
+---
+<section class="agent-ranking" data-agent-ranking aria-labelledby="agent-ranking-title">
+  <div class="agent-ranking-head">
+    <h2 id="agent-ranking-title"><Icon name="spark" size={15}/>{ranking.title}</h2>
+    {ranking.best_brain && <p class="agent-ranking-brain">Best brain (models): <strong>{ranking.best_brain}</strong></p>}
+  </div>
+  <ol class="agent-ranking-list">
+    {ranking.items.map((item, index) => <li class:list={[{ 'is-lead': index === 0 }]}>
+      <span class="agent-rank" aria-hidden="true">{index + 1}</span>
+      <span class="agent-rank-body">
+        <span class="agent-rank-top">
+          <span class="agent-rank-name">{item.name}</span>
+          {item.tag && <span class="agent-rank-tag">{item.tag}</span>}
+        </span>
+        {item.note && <span class="agent-rank-note">{item.note}</span>}
+      </span>
+    </li>)}
+  </ol>
+</section>

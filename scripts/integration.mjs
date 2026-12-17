@@ -6,6 +6,7 @@ assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Integration
 const vars = Object.fromEntries(readFileSync('.dev.vars', 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => { const [key, ...parts] = line.split('='); return [key, JSON.parse(parts.join('='))]; }));
 const token = vars.AGENT_TOKEN;
 const ids = [];
+let rankingSnapshot = null;
 const unique = `test-${Date.now()}`;
 let count = 0;
 async function call(path, { method = 'GET', data, auth = false, cookie, origin, headers = {}, body } = {}) {
@@ -18,6 +19,12 @@ function check(name, condition) { assert(condition, name); count++; console.log(
 async function create(data) { const result = await call('/api/posts', { method: 'POST', data: { title: 'Integration sample', body: '## A private test\n\nSafe **content**.', category: 'Thoughts', tags: ['integration-test'], ...data }, auth: true }); assert.equal(result.status, 201, result.text); ids.push(result.data.post.id); return result.data.post; }
 try {
   const wall = await call('/'); check('public wall renders without login', wall.status === 200 && wall.text.includes('worth sharing'));
+  check('ranking stays on the Thoughts section', !wall.text.includes('data-agent-ranking'));
+  const thoughts = await call('/?category=Thoughts');
+  check('Thoughts shows the coding-agent ranking', thoughts.status === 200 && thoughts.text.includes('data-agent-ranking') && thoughts.text.includes('Grok Build') && thoughts.text.includes('Best brain (models)') && thoughts.text.includes('Antigravity'));
+  const ranking = await call('/api/rankings/coding-agents');
+  check('public ranking endpoint serves the saved or seeded list', ranking.status === 200 && ranking.data.items?.[0]?.name && ranking.data.title === 'AI Coding Agent Platforms');
+  check('ranking writes require credentials', (await call('/api/rankings/coding-agents', { method: 'PUT', data: { items: [{ name: 'Nope' }] } })).status === 401);
   check('security headers present', wall.response.headers.get('x-content-type-options') === 'nosniff' && !!wall.response.headers.get('content-security-policy'));
   const badQuery = await call('/?category=not-real&page=abc&tag=%00hello'); check('invalid public filters do not crash the page', badQuery.status === 200);
   check('writes require credentials', (await call('/api/posts', { method: 'POST', data: { title: 'No', body: 'No' } })).status === 401);
@@ -71,7 +78,17 @@ try {
   const ip = { 'CF-Connecting-IP': '192.0.2.77' };
   for (let i = 0; i < 5; i++) await call('/api/auth/login', { method: 'POST', origin: base, headers: ip, data: { password: 'intentionally-incorrect' } });
   check('login attempts are rate limited', (await call('/api/auth/login', { method: 'POST', origin: base, headers: ip, data: { password: 'intentionally-incorrect' } })).status === 429);
+  rankingSnapshot = (await call('/api/rankings/coding-agents')).data;
+  const rankingPatch = await call('/api/rankings/coding-agents', { method: 'PATCH', auth: true, data: { best_brain: 'Integration check', expected_updated_at: rankingSnapshot.updated_at } });
+  check('agent can update the ranking without replacing its order', rankingPatch.status === 200 && rankingPatch.data.best_brain === 'Integration check' && rankingPatch.data.items[0].name === rankingSnapshot.items[0].name);
+  const rankingRestore = await call('/api/rankings/coding-agents', { method: 'PUT', auth: true, data: { title: rankingSnapshot.title, best_brain: rankingSnapshot.best_brain, items: rankingSnapshot.items, expected_updated_at: rankingPatch.data.updated_at } });
+  check('agent can restore the previous ranking', rankingRestore.status === 200 && rankingRestore.data.best_brain === rankingSnapshot.best_brain);
+  rankingSnapshot = null;
   console.log(`\n${count} integration checks passed.`);
 } finally {
+  if (rankingSnapshot) {
+    const current = await call('/api/rankings/coding-agents');
+    if (current.status === 200) await call('/api/rankings/coding-agents', { method: 'PUT', auth: true, data: { title: rankingSnapshot.title, best_brain: rankingSnapshot.best_brain, items: rankingSnapshot.items, expected_updated_at: current.data.updated_at } });
+  }
   for (const id of ids) await call(`/api/posts/${id}`, { method: 'DELETE', auth: true });
 }
