@@ -2,18 +2,19 @@
 import PostMark from './PostMark.astro';
 import Icon from './Icon.astro';
 import type { Post } from '../lib/types';
-import { categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
+import { deriveExcerpt } from '../lib/content';
+import { cardExcerpt, categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
 import { legacyCoverBrands } from '../lib/cover-brands';
 
 const { post } = Astro.props as { post: Post };
 const brand = post.cover_image ? legacyCoverBrands[post.cover_image] : undefined;
 const offer = post.category === 'Offers' || post.offer_end || post.offer_start ? offerState(post.offer_start, post.offer_end) : null;
-const excerpt = post.excerpt.replace(/^(?:\s*No (?:claim )?(?:deadline|expiry|expiration)(?: (?:date|has been|was))* (?:announced|listed|specified|published|provided|stated)\s*[.!:–—-]*\s*)+/i, '').trim();
+const excerpt = cardExcerpt(post.excerpt) || cardExcerpt(deriveExcerpt(post.body, post.format));
 const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries()].slice(0, 2);
 ---
 <article class="wall-note" data-note-id={post.id}>
   <div class="note-banner">
-    <PostMark title={post.title} image={post.cover_image}/>
+    <PostMark title={post.title} image={post.cover_image} category={post.category}/>
     {brand
       ? <span class="note-brand-name">{brand}</span>
       : <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { categoryClass, compactNumber, dateLabel, offerState, relativeDate } from '../src/lib/display';
+import { classifyCover } from '../src/lib/covers';
+import { cardExcerpt, categoryClass, compactNumber, dateLabel, offerState, publicCategories, relativeDate, wallPageTarget } from '../src/lib/display';
 
 afterEach(() => vi.useRealTimers());
 describe('wall display helpers', () => {
@@ -30,5 +32,55 @@ describe('wall display helpers', () => {
     expect(compactNumber(0)).toBe('0');
     expect(compactNumber(8)).toBe('8');
     expect(compactNumber(1500)).toBe('1.5K');
+  });
+  it('drops deadline filler and keeps the note that follows', () => {
+    expect(cardExcerpt('No claim deadline announced. Startups can apply for free credits.')).toBe('Startups can apply for free credits.');
+    expect(cardExcerpt('No deadline announced.')).toBe('');
+    expect(cardExcerpt('No expiry date has been published. Hello there.')).toBe('Hello there.');
+    expect(cardExcerpt('No claim deadline announced. No expiration was specified. The useful part.')).toBe('The useful part.');
+    expect(cardExcerpt('Claim by Dec 21. The offer stays free until then.')).toBe('Claim by Dec 21. The offer stays free until then.');
+  });
+  it('hides empty categories and keeps the one being viewed', () => {
+    const counts = [{ category: 'AI & tech', count: 4 }, { category: 'Offers', count: 2 }, { category: 'Thoughts', count: 1 }, { category: 'Apps', count: 0 }];
+    expect(publicCategories(counts)).toEqual(['AI & tech', 'Offers', 'Thoughts']);
+    expect(publicCategories(counts, 'Apps')).toEqual(['AI & tech', 'Apps', 'Offers', 'Thoughts']);
+  });
+  it('sends out-of-range pages back to the last real page', () => {
+    expect(wallPageTarget(1, 3)).toBeNull();
+    expect(wallPageTarget(3, 3)).toBeNull();
+    expect(wallPageTarget(4, 3)).toBe(3);
+    expect(wallPageTarget(4, 1)).toBe(1);
+    expect(wallPageTarget(4, 0)).toBe(1);
+    expect(wallPageTarget(1, 0)).toBeNull();
+  });
+});
+
+describe('cover treatment', () => {
+  const pale: [number, number, number] = [243, 240, 254];
+  it('crops generated brand plates and banners real screenshots', () => {
+    expect(classifyCover({ width: 1200, height: 630, corners: [pale, pale, pale, pale] })).toBe('plate');
+    expect(classifyCover({ width: 1200, height: 630, corners: [null, null, null, null] })).toBe('plate');
+    expect(classifyCover({ width: 1200, height: 630, corners: [[20, 20, 20], [20, 20, 20], [20, 20, 20], [20, 20, 20]] })).toBe('scene');
+    expect(classifyCover({ width: 1027, height: 600, corners: [[20, 20, 20], [20, 20, 20], [20, 20, 20], [20, 20, 20]] })).toBe('scene');
+    expect(classifyCover({ width: 512, height: 512, corners: [pale, pale, pale, pale] })).toBe('mark');
+  });
+});
+
+describe('public wall defaults', () => {
+  it('opens on Signal Yellow, shares a fallback image, and does not offer Studio from an empty wall', () => {
+    const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+    const theme = readFileSync(new URL('../public/wall-theme.js', import.meta.url), 'utf8');
+    const index = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
+    const wall = readFileSync(new URL('../src/styles/wall.css', import.meta.url), 'utf8');
+    const themes = readFileSync(new URL('../src/styles/themes.css', import.meta.url), 'utf8');
+    expect(layout).toContain("data-theme={studio ? undefined : 'signal-yellow'}");
+    expect(layout).toContain("'/og.png'");
+    expect(layout).toContain('property="og:image"');
+    expect(theme).toContain("let selected = 'signal-yellow'");
+    expect(index).not.toContain('Open Studio');
+    expect(wall).not.toContain('text-transform: uppercase');
+    expect(wall).not.toContain('legacy-mark');
+    expect(themes).not.toContain('#f8e4e1');
+    expect(themes).toContain('[data-theme="signal"]');
   });
 });

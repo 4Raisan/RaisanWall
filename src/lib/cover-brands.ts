@@ -1,5 +1,5 @@
-// These uploaded covers share the old 1200 × 630 layout with a 320 px square mark.
-// Keep the crop keyed to the image so replacement art always uses normal containment.
+// Brand name shown beside a known plate. The mark crop itself is not keyed to this
+// list: every plate with the shared 1200×630 tile is cropped in the browser.
 export const legacyCoverBrands: Readonly<Record<string, string>> = {
   '/media/18039390-c51a-425a-9a30-a84c1da37307.png': 'ElevenLabs',
   '/media/24631c18-0825-4ee6-b376-895e0f55b33e.png': 'Google Antigravity',
