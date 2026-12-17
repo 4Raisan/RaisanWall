@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
+import { profileLinks } from '../src/lib/author';
 import { archiveExpiredOffers } from '../src/lib/offer-lifecycle';
 import type { APIRoute } from 'astro';
 import type { Env, Post } from '../src/lib/types';
@@ -734,6 +735,13 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(xml).not.toContain('/api/');
     expect(sitemapXml('https://wall.test', ['/post/a&b'])).toContain('<loc>https://wall.test/post/a&amp;b</loc>');
   });
+});
+
+it('lists the verified GitHub and LinkedIn profiles', () => {
+  expect(profileLinks.map(link => [link.label, link.href, link.icon])).toEqual([
+    ['GitHub', 'https://github.com/4Raisan', 'github'],
+    ['LinkedIn', 'https://www.linkedin.com/in/rashen-anupama/', 'linkedin'],
+  ]);
 });
 
 it('robots.txt allows the public wall and points at the live sitemap', () => {
