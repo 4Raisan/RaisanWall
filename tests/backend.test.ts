@@ -307,6 +307,27 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(Number.isFinite(Date.parse(stats.started_at))).toBe(true);
     expect((await getSettings(db)).site_name).toBe('RaisanWall');
   });
+  it('names Rashen Anupama and keeps a customized author name', async () => {
+    const settings = await getSettings(db);
+    expect(settings.author_name).toBe('Rashen Anupama');
+    expect(settings.author_bio).toContain('SLTC Research University');
+    expect(settings.tagline).toBe('A little corner of the internet, curated by Rashen Anupama (@4Raisan).');
+    expect(settings.github_url).toBe('https://github.com/4Raisan');
+    expect(settings.site_name).toBe('RaisanWall');
+    sqlite.prepare("UPDATE settings SET value = 'Raisan' WHERE key = 'author_name'").run();
+    sqlite.prepare("UPDATE settings SET value = 'Curious builder. Collector of useful things. Sharing what I discover along the way.' WHERE key = 'author_bio'").run();
+    sqlite.prepare("UPDATE settings SET value = 'A little corner of the internet, curated by Raisan.' WHERE key = 'tagline'").run();
+    sqlite.prepare("UPDATE settings SET value = '' WHERE key = 'github_url'").run();
+    const healed = await getSettings(db);
+    expect(healed.author_name).toBe('Rashen Anupama');
+    expect(healed.author_bio).toContain('Cloud Computing');
+    expect(healed.tagline).toContain('Rashen Anupama (@4Raisan)');
+    expect(healed.github_url).toBe('https://github.com/4Raisan');
+    await updateSettings(db, { author_name: 'Custom Name', github_url: 'https://github.com/example' });
+    const custom = await getSettings(db);
+    expect(custom.author_name).toBe('Custom Name');
+    expect(custom.github_url).toBe('https://github.com/example');
+  });
   it('filters and paginates with bound query parameters and whitelisted order', async () => {
     await seed();
     expect((await getPosts(db, { studio: true })).total).toBe(5);
@@ -687,6 +708,8 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(xml).not.toContain('https://wall.test/post/draft');
     expect(xml).not.toContain('https://wall.test/post/future');
     expect(xml).toContain('&lt;h1&gt;Hello&lt;/h1&gt;');
+    expect(xml).toContain('<atom:author><name>Rashen Anupama</name><uri>https://github.com/4Raisan</uri></atom:author>');
+    expect(xml).not.toContain('curated by Raisan');
   });
   it('sitemap lists the public wall and every visible post, including past the page size', async () => {
     await seed();
@@ -722,4 +745,7 @@ it('public pages ask crawlers to index and link the sitemap', () => {
   const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
   expect(layout).toContain('studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />');
   expect(layout).toContain('rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml"');
+  expect(layout).toContain('<meta name="author" content={authorName} />');
+  expect(layout).toContain('curated by {authorCredit}');
+  expect(layout).not.toMatch(/by Raisan(?!Wall)/);
 });

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getPosts, getSettings } from '../lib/db';
 import { renderContent } from '../lib/content';
 import { errorResponse } from '../lib/validation';
+import { authorGithub } from '../lib/author';
 import type { Env } from '../lib/types';
 
 export const prerender = false;
@@ -21,7 +22,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
       const html = renderContent(post.body, post.format).replace(/\b(href|src)="(\/(?!\/)[^"]*)"/g, (_match, attr: string, path: string) => `${attr}="${origin}${path}"`);
       return `<item><title>${xmlEscape(post.title)}</title><link>${xmlEscape(link)}</link><guid isPermaLink="true">${xmlEscape(link)}</guid><pubDate>${new Date(post.published_at!).toUTCString()}</pubDate><description>${xmlEscape(post.excerpt)}</description><category>${xmlEscape(post.category)}</category>${post.tags.map(tag => `<category>${xmlEscape(tag)}</category>`).join('')}<content:encoded>${xmlEscape(html)}</content:encoded></item>`;
     }).join('');
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${xmlEscape(settings.site_name)}</title><link>${xmlEscape(origin + '/')}</link><description>${xmlEscape(settings.description)}</description><language>en</language><atom:link href="${xmlEscape(new URL('/rss.xml', origin).href)}" rel="self" type="application/rss+xml"/>${items}</channel></rss>`;
+    const authorUrl = settings.github_url || authorGithub;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${xmlEscape(settings.site_name)}</title><link>${xmlEscape(origin + '/')}</link><description>${xmlEscape(settings.description)}</description><language>en</language><atom:link href="${xmlEscape(new URL('/rss.xml', origin).href)}" rel="self" type="application/rss+xml"/><atom:author><name>${xmlEscape(settings.author_name)}</name><uri>${xmlEscape(authorUrl)}</uri></atom:author>${items}</channel></rss>`;
     return new Response(xml, { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff' } });
   } catch (error) { return errorResponse(error); }
 };

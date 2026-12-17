@@ -1,3 +1,4 @@
+import { authorBio, authorGithub, authorName, defaultTagline, legacyAuthor } from './author';
 import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
 import { CATEGORIES, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
 import { HttpError, parseStoredRanking, validateQuery } from './validation';
@@ -122,13 +123,17 @@ export async function deletePost(db: D1Database, id: string): Promise<void> {
 
 export async function getSettings(db: D1Database): Promise<Settings> {
   const defaults: Settings = {
-    site_name: 'RaisanWall', tagline: 'A little corner of the internet, curated by Raisan.',
+    site_name: 'RaisanWall', tagline: defaultTagline,
     description: 'Discover useful apps, AI experiments, games, good deals, and thoughts worth sharing.',
-    author_name: 'Raisan', author_bio: 'Curious builder. Collector of useful things. Sharing what I discover along the way.',
-    launch_date: new Date().toISOString(), github_url: '', contact_url: '',
+    author_name: authorName, author_bio: authorBio,
+    launch_date: new Date().toISOString(), github_url: authorGithub, contact_url: '',
   };
   const rows = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>();
   for (const row of rows.results) if (Object.hasOwn(defaults, row.key)) defaults[row.key as keyof Settings] = row.value;
+  if (defaults.author_name === legacyAuthor.author_name) defaults.author_name = authorName;
+  if (defaults.author_bio === legacyAuthor.author_bio) defaults.author_bio = authorBio;
+  if (defaults.tagline === legacyAuthor.tagline) defaults.tagline = defaultTagline;
+  if (!defaults.github_url.trim()) defaults.github_url = authorGithub;
   return defaults;
 }
 
