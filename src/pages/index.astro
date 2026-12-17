@@ -3,10 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import WallNote from '../components/WallNote.astro';
 import AgentRanking from '../components/AgentRanking.astro';
-import BrandTile from '../components/BrandTile.astro';
 import PostMark from '../components/PostMark.astro';
-import { getCodingAgentRanking, getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
-import { categories, categoryIcons } from '../lib/display';
+import { getCategoryCounts, getCodingAgentRanking, getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
+import { categories, categoryIcons, publicCategories, wallPageTarget } from '../lib/display';
 import '../styles/wall.css';
 
 const db = Astro.locals.env.DB;
@@ -19,13 +18,15 @@ const rawPage = Number(params.get('page'));
 const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000 ? rawPage : 1;
 const now = new Date();
 const showRanking = category === 'Thoughts' && !q && !tag;
-const [result, settings, hotOffers, ranking] = await Promise.all([
+const [result, settings, hotOffers, ranking, categoryCounts] = await Promise.all([
   getPosts(db, { category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
   getHotOffers(db, now),
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
+  getCategoryCounts(db, now),
 ]);
 const filtered = Boolean(category || q || tag);
+const visibleCategories = publicCategories(categoryCounts, category);
 const ending = await getEndingOffers(db, result.posts.slice(0, 4).map(post => post.id), now);
 const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
 function wallLink(key: string, value: string) {
@@ -35,6 +36,8 @@ function wallLink(key: string, value: string) {
   else next.delete(key);
   return next.size ? `/?${next}` : '/';
 }
+const pageTarget = wallPageTarget(page, result.pages);
+if (pageTarget) return Astro.redirect(wallLink('page', pageTarget === 1 ? '' : String(pageTarget)));
 function countdown(deadline: string | null) {
   const days = Math.ceil((Date.parse(deadline || '') - now.getTime()) / 86_400_000);
   return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
@@ -46,7 +49,7 @@ function countdown(deadline: string | null) {
     <div class="wall-toolbar">
       <nav class="category-nav" aria-label="Post categories">
         <a data-wall-category href={wallLink('category', '')} aria-current={!category ? 'page' : undefined}><Icon name="grid" size={16}/>Everything</a>
-        {categories.map(item => <a data-wall-category href={wallLink('category', item)} aria-current={category === item ? 'page' : undefined}><Icon name={categoryIcons[item]} size={16}/>{item}</a>)}
+        {visibleCategories.map(item => <a data-wall-category href={wallLink('category', item)} aria-current={category === item ? 'page' : undefined}><Icon name={categoryIcons[item]} size={16}/>{item}</a>)}
       </nav>
       <div class="feed-controls">
         <form action="/" method="get" id="sort-form" data-wall-sort>
@@ -69,7 +72,7 @@ function countdown(deadline: string | null) {
       <h2 id="ending-title">Ending soon</h2>
       <div class="ending-row">
         {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
-          <BrandTile title={offer.title} small/>
+          <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
           <span>{offer.title}</span>
           <span class="ending-count">{countdown(offer.offer_end)}</span>
         </a>)}
@@ -81,7 +84,7 @@ function countdown(deadline: string | null) {
         <ul>
           {hotOffers.map(offer => <li>
             <a href={`/post/${offer.slug}`} class="hot-offer-link">
-              <PostMark title={offer.title} image={offer.cover_image} small/>
+              <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
               <span>{offer.title}{offer.pinned === 1 && <span class="sr-only"> (pinned)</span>}</span>
             </a>
           </li>)}
@@ -97,8 +100,9 @@ function countdown(deadline: string | null) {
           {result.posts.map(post => <WallNote post={post}/>)}
         </div>
         {result.posts.length === 0 && <div class="empty-state">
-          <h2>{filtered ? 'Nothing here just yet.' : 'Every wall starts with one post.'}</h2>
-          <a class="button subtle" data-wall-link={filtered ? '' : undefined} href={filtered ? '/' : '/studio'}>{filtered ? 'Explore everything' : 'Open Studio'}</a>
+          <h2>{filtered ? 'Nothing here just yet.' : 'Nothing on the wall yet.'}</h2>
+          <p>{filtered ? 'Try another category, or clear the search.' : 'New notes show up here as they’re posted.'}</p>
+          {filtered && <a class="button subtle" data-wall-link href="/">Explore everything</a>}
         </div>}
         {result.pages > 1 && <nav class="pagination" aria-label="Pagination">
           {page > 1 ? <a class="button subtle" data-wall-page href={wallLink('page', String(page - 1))}><Icon name="back" size={16}/>Previous</a> : <span></span>}

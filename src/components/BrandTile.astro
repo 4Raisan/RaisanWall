@@ -1,5 +1,0 @@
----
-const { title, small = false } = Astro.props;
-const mark = String(title).match(/[\p{L}\p{N}]+/gu)?.slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase() || 'R';
----
-<span class:list={['brand-tile', { 'brand-tile-small': small }]} aria-hidden="true">{mark}</span>

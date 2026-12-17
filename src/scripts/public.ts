@@ -1,3 +1,5 @@
+import { classifyCover, type CoverSample } from '../lib/covers';
+
 const dialog = document.querySelector<HTMLDialogElement>('#search-dialog');
 document.querySelectorAll('[data-open-search]').forEach(button => button.addEventListener('click', () => dialog?.showModal()));
 document.querySelector('[data-close-search]')?.addEventListener('click', () => dialog?.close());
@@ -8,16 +10,62 @@ document.addEventListener('keydown', event => {
   }
 });
 let toastTimer: ReturnType<typeof setTimeout>;
-export function toast(message: string) {
+export function toast(message: string, duration = 1600) {
   const element = document.querySelector<HTMLElement>('#toast');
   if (!element) return;
   element.textContent = message; element.classList.add('visible');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => element.classList.remove('visible'), 3200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => element.classList.remove('visible'), duration);
 }
 document.querySelectorAll<HTMLElement>('[data-copy]').forEach(button => button.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(button.dataset.copy || ''); toast('Copied to your clipboard.'); }
-  catch { toast('Could not copy. Select the code and copy it manually.'); }
+  try { await navigator.clipboard.writeText(button.dataset.copy || ''); toast('Copied!'); }
+  catch { toast('Could not copy. Select the code and copy it manually.', 3200); }
 }));
+
+function sampleCover(img: HTMLImageElement): CoverSample {
+  const width = img.naturalWidth;
+  const height = img.naturalHeight;
+  const corners: CoverSample['corners'] = [null, null, null, null];
+  if (width < 8 || height < 8) return { width, height, corners };
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return { width, height, corners };
+    ([[1, 1], [width - 2, 1], [1, height - 2], [width - 2, height - 2]] as Array<[number, number]>).forEach(([x, y], index) => {
+      context.clearRect(0, 0, 1, 1);
+      context.drawImage(img, x, y, 1, 1, 0, 0, 1, 1);
+      const pixel = context.getImageData(0, 0, 1, 1).data;
+      corners[index] = [pixel[0], pixel[1], pixel[2]];
+    });
+  } catch { return { width, height, corners: [null, null, null, null] }; }
+  return { width, height, corners };
+}
+
+function paintCover(img: HTMLImageElement) {
+  if (!img.naturalWidth) return;
+  const mode = classifyCover(sampleCover(img));
+  const mark = img.closest<HTMLElement>('.note-banner-mark');
+  if (!mark) return;
+  mark.classList.toggle('logo-plate', mode === 'plate');
+  mark.classList.toggle('fit-contain', mode === 'mark');
+  img.closest<HTMLElement>('.wall-note')?.classList.toggle('is-scene', mode === 'scene');
+}
+
+function refreshCovers(root: Pick<Document, 'querySelectorAll'> = document) {
+  root.querySelectorAll<HTMLImageElement>('img[data-cover-fit]').forEach(img => {
+    if (img.complete && img.naturalWidth) paintCover(img);
+  });
+}
+
+const coverHost = window as Window & { __rwCovers?: HTMLImageElement[] };
+const covers = coverHost.__rwCovers ?? (coverHost.__rwCovers = []);
+covers.splice(0).forEach(paintCover);
+covers.push = function paintQueuedCover(...items: HTMLImageElement[]) {
+  items.forEach(paintCover);
+  return items.length;
+};
+refreshCovers();
 const wall = () => document.querySelector<HTMLElement>('[data-wall]');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const viewKey = 'raisanwall-post-view';
@@ -26,13 +74,18 @@ function savedView() {
   try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
 }
 
-function applyView(view: string) {
+function applyView(view: string, animate = false) {
+  const root = wall();
+  const previous = animate && root && !motion.matches
+    ? new Map(Array.from(root.querySelectorAll<HTMLElement>('[data-note-id]'), note => [note.dataset.noteId || '', note.getBoundingClientRect()]))
+    : null;
   document.querySelector('#post-grid')?.classList.toggle('list-view', view === 'list');
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
+  if (previous && root) glide(root, previous);
 }
 
 function glide(root: HTMLElement, previous: Map<string, DOMRect>, activeBefore?: DOMRect) {
@@ -42,9 +95,9 @@ function glide(root: HTMLElement, previous: Map<string, DOMRect>, activeBefore?:
     const after = note.getBoundingClientRect();
     const transform = before
       ? `translate(${before.left - after.left}px, ${before.top - after.top}px)`
-      : 'translateY(9px)';
+      : 'translateY(6px)';
     note.animate([{ transform, opacity: before ? 1 : 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 240, easing: 'cubic-bezier(.2,.75,.25,1)' });
+      { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' });
   });
   const nav = root.querySelector<HTMLElement>('.category-nav');
   const active = nav?.querySelector('[aria-current=page]');
@@ -92,6 +145,7 @@ async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
     }
     current.replaceWith(next);
     applyView(savedView());
+    refreshCovers(next);
     if (!push) window.scrollTo({ top: history.state?.wallY ?? 0, behavior: 'instant' });
     else if (focus === 'feed') window.scrollTo({ top: 0, behavior: 'instant' });
     glide(next, previous, activeBefore);
@@ -117,7 +171,7 @@ if (wall()) {
     const view = event.target.closest<HTMLButtonElement>('[data-view]');
     if (view) {
       const value = view.dataset.view === 'list' ? 'list' : 'grid';
-      applyView(value);
+      applyView(value, true);
       try { localStorage.setItem(viewKey, value); } catch {}
       return;
     }
@@ -161,8 +215,8 @@ if (wall()) {
 document.querySelector('[data-share]')?.addEventListener('click', async () => {
   try {
     if (navigator.share) await navigator.share({ title: document.title, url: location.href });
-    else { await navigator.clipboard.writeText(location.href); toast('Post link copied.'); }
-  } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) toast('Copy the address from your browser to share this post.'); }
+    else { await navigator.clipboard.writeText(location.href); toast('Copied!'); }
+  } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) toast('Copy the address from your browser to share this post.', 3200); }
 });
 const backToWall = document.querySelector<HTMLAnchorElement>('a.back-link[href="/"]');
 if (backToWall && location.pathname.startsWith('/post/') && document.referrer) {

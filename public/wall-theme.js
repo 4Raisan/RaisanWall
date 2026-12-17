@@ -1,24 +1,41 @@
 (() => {
   const key = 'raisanwall-theme';
   const root = document.documentElement;
-  const themes = ['lavender', 'newsprint', 'terminal', 'tide', 'orchard', 'signal', 'signal-yellow'];
-  let selected = 'terminal';
+  const themes = ['signal-yellow', 'newsprint', 'terminal', 'signal'];
+  const themeColors = {
+    'signal-yellow': '#f8e56b',
+    newsprint: '#f3ecdf',
+    terminal: '#07110c',
+    signal: '#f6f4ef',
+  };
+  let selected = 'signal-yellow';
   try {
     const saved = localStorage.getItem(key);
     if (themes.includes(saved)) selected = saved;
   } catch {}
   root.dataset.theme = selected;
+  const color = document.querySelector('meta[name="theme-color"]');
+  if (color && themeColors[selected]) color.setAttribute('content', themeColors[selected]);
+
+  const covers = [];
+  window.__rwCovers = covers;
+  document.addEventListener('load', (event) => {
+    const img = event.target;
+    if (img instanceof HTMLImageElement && img.hasAttribute('data-cover-fit')) covers.push(img);
+  }, true);
 
   document.addEventListener('DOMContentLoaded', () => {
     const swatches = document.querySelectorAll('[data-theme-button]');
-    function apply(theme) {
+    function apply(theme, animate) {
+      if (animate) root.dataset.themeAnimate = '1';
       root.dataset.theme = theme;
+      if (color && themeColors[theme]) color.setAttribute('content', themeColors[theme]);
       swatches.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.themeButton === theme)));
     }
-    apply(selected);
+    apply(selected, false);
     swatches.forEach(button => button.addEventListener('click', () => {
       selected = button.dataset.themeButton;
-      apply(selected);
+      apply(selected, true);
       try { localStorage.setItem(key, selected); } catch {}
     }));
   });

@@ -44,24 +44,30 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
 export async function getEndingOffers(db: D1Database, excluded: string[], now = new Date()) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
-    SELECT slug, title, offer_end FROM posts
+    SELECT slug, title, offer_end, cover_image, category FROM posts
     WHERE ${activeOffers}
       AND offer_end IS NOT NULL
       AND id NOT IN (SELECT value FROM json_each(?))
     ORDER BY julianday(offer_end), id
     LIMIT 3
-  `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end'>>();
+  `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
   return results;
 }
 
 export async function getHotOffers(db: D1Database, now = new Date()) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
-    SELECT slug, title, cover_image, pinned FROM posts
+    SELECT slug, title, cover_image, category, pinned FROM posts
     WHERE ${activeOffers}
     ORDER BY pinned DESC, julianday(published_at) DESC, id DESC
     LIMIT 5
-  `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image'> & { pinned: number }>();
+  `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number }>();
+  return results;
+}
+
+export async function getCategoryCounts(db: D1Database, now = new Date()) {
+  const { results } = await db.prepare(`SELECT category, COUNT(*) AS count FROM posts WHERE ${visible} GROUP BY category`)
+    .bind(now.toISOString()).all<{ category: string; count: number }>();
   return results;
 }
 

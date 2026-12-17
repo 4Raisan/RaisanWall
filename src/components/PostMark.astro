@@ -1,12 +1,15 @@
 ---
-import BrandTile from './BrandTile.astro';
-import { legacyCoverBrands } from '../lib/cover-brands';
+import Icon from './Icon.astro';
+import { categoryIcons } from '../lib/display';
 
-interface Props { title: string; image: string | null; small?: boolean }
-const { title, image, small } = Astro.props;
+interface Props { title: string; image: string | null; small?: boolean; category?: string }
+const { image, small, category } = Astro.props;
+const icon = category ? categoryIcons[category] : '';
 ---
 {image
-  ? <span class:list={['note-banner-mark', { 'legacy-mark': legacyCoverBrands[image], 'small-mark': small }]}>
-      <img src={image} alt="" width={small ? 32 : 48} height={small ? 32 : 48} loading="lazy" decoding="async"/>
+  ? <span class:list={['note-banner-mark', 'logo-plate', { 'small-mark': small }]}>
+      <img src={image} alt="" width={small ? 32 : 48} height={small ? 32 : 48} loading="lazy" decoding="async" data-cover-fit/>
     </span>
-  : <BrandTile title={title} small={small}/>}
+  : icon
+    ? <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name={icon} size={small ? 16 : 20}/></span>
+    : <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name="spark" size={small ? 16 : 20}/></span>}

@@ -8,14 +8,16 @@ import Icon from '../components/Icon.astro';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = 'A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By Raisan.', image, studio = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
-const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal', 'Signal Yellow'];
+const themes = ['Signal Yellow', 'Newsprint', 'Terminal', 'Signal'];
+const socialImage = image || '/og.png';
+const socialUrl = new URL(socialImage, Astro.url.origin).href;
 ---
 <!doctype html>
-<html lang="en" data-theme={studio ? undefined : 'terminal'}>
+<html lang="en" data-theme={studio ? undefined : 'signal-yellow'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#7454db" />
+    <meta name="theme-color" content="#f8e56b" />
     <meta name="description" content={description} />
     {studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -25,7 +27,11 @@ const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'
     <meta property="og:title" content={title} /><meta property="og:description" content={description} />
     <meta property="og:type" content={Astro.url.pathname.startsWith('/post/') ? 'article' : 'website'} />
     <meta property="og:url" content={canonical} />
-    {image && <meta property="og:image" content={new URL(image, Astro.url.origin).href} />}
+    <meta property="og:image" content={socialUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialUrl} />
     <title>{title}</title>
     {!studio && <script is:inline src="/wall-theme.js"></script>}
   </head>
@@ -39,7 +45,7 @@ const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
           {!studio && <div class="theme-swatches" role="group" aria-label="Color theme">
-            {themes.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme.toLowerCase().replaceAll(' ', '-')} title={theme} aria-label={`${theme} theme`} aria-pressed={theme === 'Terminal'}></button>)}
+            {themes.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme.toLowerCase().replaceAll(' ', '-')} title={theme} aria-label={`${theme} theme`} aria-pressed={theme === 'Signal Yellow'}></button>)}
           </div>}
         </div>
       </div>
