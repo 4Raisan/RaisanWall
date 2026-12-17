@@ -58,6 +58,6 @@ jobs:
       - name: Check live wall and feed
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
-          for path in / /rss.xml; do
+          for path in / /rss.xml /sitemap.xml /robots.txt; do
             curl --fail --silent --show-error --retry 3 --max-time 30 "https://raisanwall.raisan.workers.dev$path" -o /dev/null
           done

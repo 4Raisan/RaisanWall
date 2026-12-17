@@ -5,7 +5,7 @@ import type { Env } from './lib/types';
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.env = env as Env;
   const { request, url } = context;
-  const publicPage = url.pathname === '/' || url.pathname === '/about' || url.pathname === '/rss.xml' || url.pathname.startsWith('/post/');
+  const publicPage = url.pathname === '/' || url.pathname === '/about' || url.pathname === '/rss.xml' || url.pathname === '/sitemap.xml' || url.pathname.startsWith('/post/');
   const cacheable = !import.meta.env.DEV && request.method === 'GET' && publicPage && !request.headers.has('Cookie') && !request.headers.has('Authorization');
   const cacheKey = new Request(url.href, { method: 'GET' });
   const cache = cacheable ? await caches.open('raisanwall-pages') : null;

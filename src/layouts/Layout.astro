@@ -17,9 +17,10 @@ const themes = ['Lavender', 'Newsprint', 'Terminal', 'Tide', 'Orchard', 'Signal'
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#7454db" />
     <meta name="description" content={description} />
-    {studio && <meta name="robots" content="noindex, nofollow" />}
+    {studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
+    {!studio && <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />}
     <link rel="alternate" type="application/rss+xml" title="RaisanWall RSS" href="/rss.xml" />
     <meta property="og:title" content={title} /><meta property="og:description" content={description} />
     <meta property="og:type" content={Astro.url.pathname.startsWith('/post/') ? 'article' : 'website'} />

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+Disallow: /studio
+Disallow: /api/
+
+Sitemap: https://raisanwall.raisan.workers.dev/sitemap.xml

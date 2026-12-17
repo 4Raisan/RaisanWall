@@ -17,6 +17,7 @@ import { POST as visit } from '../src/pages/api/visit';
 import { POST as preview } from '../src/pages/api/preview';
 import { POST as upload } from '../src/pages/api/media';
 import { GET as rss, xmlEscape } from '../src/pages/rss.xml';
+import { GET as sitemap, sitemapXml } from '../src/pages/sitemap.xml';
 import { GET as getMedia, HEAD as headMedia } from '../src/pages/media/[...key]';
 
 const base = { title: 'Hello, World!', body: '# Hello\n\nA useful **post** & more.' };
@@ -522,6 +523,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
       expect((await getStats(db)).posts).toBe(0);
       expect((await getPosts(db, { studio: true, status: 'archived' })).total).toBe(1);
       expect(await (await invoke(rss, req('/rss.xml'), env)).text()).not.toContain(`/post/${post.slug}`);
+      expect(await (await invoke(sitemap, req('/sitemap.xml'), env)).text()).not.toContain(`/post/${post.slug}`);
       expect(remove).toHaveBeenCalledExactlyOnceWith(key);
       await archiveExpiredOffers(env, now);
       expect(remove).toHaveBeenCalledTimes(1);
@@ -626,4 +628,38 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(xml).not.toContain('https://wall.test/post/future');
     expect(xml).toContain('&lt;h1&gt;Hello&lt;/h1&gt;');
   });
+  it('sitemap lists the public wall and every visible post, including past the page size', async () => {
+    await seed();
+    await createPost(db, validatePost({ ...base, slug: 'archived-note', status: 'archived', published_at: '2020-01-01' }));
+    for (let index = 0; index < 31; index += 1) {
+      await createPost(db, validatePost({ ...base, slug: `extra-${index}`, status: 'published', published_at: '2020-03-01' }));
+    }
+    const response = await invoke(sitemap, req('/sitemap.xml'), env);
+    const xml = await response.text();
+    expect(response.headers.get('Content-Type')).toContain('application/xml');
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain('<loc>https://wall.test/</loc>');
+    expect(xml).toContain('<loc>https://wall.test/about</loc>');
+    expect(xml).toContain('<loc>https://wall.test/post/published</loc>');
+    expect(xml).toContain('<loc>https://wall.test/post/scheduled</loc>');
+    expect(xml).toContain('<loc>https://wall.test/post/extra-0</loc>');
+    expect(xml).toContain('<loc>https://wall.test/post/extra-30</loc>');
+    expect(xml).not.toContain('/post/draft');
+    expect(xml).not.toContain('/post/future');
+    expect(xml).not.toContain('/post/archived-note');
+    expect(xml).not.toContain('/studio');
+    expect(xml).not.toContain('/api/');
+    expect(sitemapXml('https://wall.test', ['/post/a&b'])).toContain('<loc>https://wall.test/post/a&amp;b</loc>');
+  });
+});
+
+it('robots.txt allows the public wall and points at the live sitemap', () => {
+  const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  expect(robots).toBe('User-agent: *\nAllow: /\n\nDisallow: /studio\nDisallow: /api/\n\nSitemap: https://raisanwall.raisan.workers.dev/sitemap.xml\n');
+});
+
+it('public pages ask crawlers to index and link the sitemap', () => {
+  const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
+  expect(layout).toContain('studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />');
+  expect(layout).toContain('rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml"');
 });
