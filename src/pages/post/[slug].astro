@@ -1,10 +1,11 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Icon from '../../components/Icon.astro';
-import PostCard from '../../components/PostCard.astro';
+import WallNote from '../../components/WallNote.astro';
 import { getPostBySlug, getSettings, getPosts } from '../../lib/db';
 import { deriveExcerpt, renderContent } from '../../lib/content';
 import { cardExcerpt, dateLabel, categoryClass, categoryIcons, offerState } from '../../lib/display';
+import '../../styles/wall.css';
 const db = Astro.locals.env.DB;
 const post = await getPostBySlug(db, Astro.params.slug || '');
 if (!post) return Astro.rewrite('/404');
@@ -28,6 +29,6 @@ const readingTime = Math.max(1, Math.ceil(post.body.split(/\s+/).length / 220));
       {post.invite_code && post.category !== 'Offers' && <button class="code-copy standalone-code" data-copy={post.invite_code}><span>Invite code <code>{post.invite_code}</code></span><span>Copy<Icon name="copy" size={14}/></span></button>}
       <div class="article-end"><div class="card-tags">{post.tags.map(tag => <a href={`/?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}</div><span>Updated {dateLabel(post.updated_at, true)}</span></div>
     </article>
-    {related.posts.filter(p => p.id !== post.id).length > 0 && <section class="related-section"><h2>A little more to explore</h2><div class="post-grid">{related.posts.filter(p => p.id !== post.id).slice(0, 2).map(item => <PostCard post={item}/>)}</div></section>}
+    {related.posts.filter(p => p.id !== post.id).length > 0 && <section class="related-section"><h2>A little more to explore</h2><div class="post-grid">{related.posts.filter(p => p.id !== post.id).slice(0, 2).map(item => <WallNote post={item}/>)}</div></section>}
   </main>
 </Layout>
