@@ -96,7 +96,10 @@ describe('public wall defaults', () => {
     expect(note.indexOf('note-link')).toBeGreaterThan(note.indexOf('note-banner'));
     expect(note).toContain('Take it off the wall');
     expect(note).not.toContain('note-brand-name');
-    expect(wall).toContain('aspect-ratio: 1200 / 630');
+    expect(wall).toContain('aspect-ratio: 2.4');
+    expect(wall).toContain('-webkit-line-clamp: 3');
+    expect(wall).toContain('align-items: start');
+    expect(wall).not.toContain('margin-top: auto');
     expect(wall).toContain('.wall-note.is-plate');
     expect(wall).toContain('.wall-note.is-scene');
     expect(wall).toContain('repeat(4, minmax(0, 1fr))');
