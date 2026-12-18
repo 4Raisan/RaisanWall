@@ -55,14 +55,32 @@ export async function getEndingOffers(db: D1Database, excluded: string[], now = 
   return results;
 }
 
+const hotOfferColumns = `slug, title, cover_image, category, pinned`;
+type HotOffer = Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number };
+/** Curated Hot Offers: active pins outside Thoughts. Enough for a full lineup (7+) without a second page. */
+const HOT_OFFERS_PINNED_LIMIT = 12;
+/** Automatic lineup used only when nothing outside Thoughts is pinned and still active. */
+const HOT_OFFERS_FALLBACK_LIMIT = 5;
+
 export async function getHotOffers(db: D1Database, now = new Date()) {
   const timestamp = now.toISOString();
+  const curated = await db.prepare(`
+    SELECT ${hotOfferColumns} FROM posts
+    WHERE ${visible}
+      AND category != 'Thoughts'
+      AND pinned = 1
+      AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
+      AND (offer_end IS NULL OR julianday(offer_end) > julianday(?))
+    ORDER BY julianday(published_at) DESC, id DESC
+    LIMIT ${HOT_OFFERS_PINNED_LIMIT}
+  `).bind(timestamp, timestamp, timestamp).all<HotOffer>();
+  if (curated.results.length) return curated.results;
   const { results } = await db.prepare(`
-    SELECT slug, title, cover_image, category, pinned FROM posts
+    SELECT ${hotOfferColumns} FROM posts
     WHERE ${activeOffers}
     ORDER BY pinned DESC, julianday(published_at) DESC, id DESC
-    LIMIT 5
-  `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number }>();
+    LIMIT ${HOT_OFFERS_FALLBACK_LIMIT}
+  `).bind(timestamp, timestamp, timestamp).all<HotOffer>();
   return results;
 }
 

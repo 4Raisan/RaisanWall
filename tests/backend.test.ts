@@ -11,7 +11,7 @@ import { clearLoginAttempts, createPost, getCategoryCounts, getCodingAgentRankin
 import { defaultCodingAgentRanking } from '../src/lib/ranking';
 import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
-import { GET as detailPost, PATCH as patchPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
+import { GET as detailPost, PATCH as patchPost, PUT as putPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
 import { POST as login } from '../src/pages/api/auth/login';
 import { POST as logout } from '../src/pages/api/auth/logout';
 import { GET as session } from '../src/pages/api/auth/session';
@@ -280,12 +280,58 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     await createPost(db, validatePost({ ...offer, slug: 'expired', pinned: true, offer_end: '2026-12-14' }));
     await createPost(db, validatePost({ ...offer, slug: 'upcoming', pinned: true, offer_start: '2026-12-16' }));
     const now = new Date('2026-12-15T00:00:00Z');
-    expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['featured-open-ended', 'ends-later', 'ends-soon']);
+    expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['featured-open-ended']);
     const ending = await getEndingOffers(db, [], now);
     expect(ending.map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
     expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null });
     expect((await getEndingOffers(db, [soon.id], now)).map(post => post.slug)).toEqual(['ends-later']);
     expect(Number((await getCategoryCounts(db, now)).find(row => row.category === 'Offers')?.count)).toBe(5);
+  });
+  it('fills Hot Offers from active pins outside Thoughts, newest first, and falls back only when none are pinned', async () => {
+    const now = new Date('2026-12-15T00:00:00Z');
+    const published = { status: 'published' as const, body: 'Still on the wall.' };
+    const make = (slug: string, category: string, published_at: string, extra: Record<string, unknown> = {}) =>
+      createPost(db, validatePost({ ...base, ...published, slug, category, published_at, pinned: true, ...extra }));
+    await make('thought', 'Thoughts', '2026-12-14');
+    await make('expired-pin', 'Offers', '2026-12-13', { offer_end: '2026-12-14' });
+    await make('upcoming-pin', 'AI & tech', '2026-12-13', { offer_start: '2026-12-16' });
+    await make('draft-pin', 'Offers', '2026-12-14', { status: 'draft', published_at: null });
+    await createPost(db, validatePost({ ...base, ...published, slug: 'unpinned-offer', category: 'Offers', published_at: '2026-12-14', pinned: false }));
+    for (let n = 1; n <= 13; n++) {
+      const day = String(n).padStart(2, '0');
+      await make(`pin-${day}`, n % 2 ? 'Offers' : 'AI & tech', `2026-11-${day}`);
+    }
+    const curated = (await getHotOffers(db, now)).map(post => post.slug);
+    expect(curated).toHaveLength(12);
+    expect(curated[0]).toBe('pin-13');
+    expect(curated.at(-1)).toBe('pin-02');
+    expect(curated).not.toContain('pin-01');
+    for (const slug of ['thought', 'expired-pin', 'upcoming-pin', 'draft-pin', 'unpinned-offer']) expect(curated).not.toContain(slug);
+    expect((await getPosts(db, { category: 'Offers' })).posts.map(post => post.slug)).toEqual(expect.arrayContaining(['unpinned-offer', 'expired-pin']));
+    sqlite.prepare('UPDATE posts SET pinned = 0').run();
+    await createPost(db, validatePost({ ...base, ...published, slug: 'newer-ai', category: 'AI & tech', published_at: '2026-12-14' }));
+    for (let n = 1; n <= 6; n++) {
+      await createPost(db, validatePost({ ...base, ...published, slug: `offer-${n}`, category: 'Offers', published_at: `2026-12-0${n}`, pinned: false }));
+    }
+    const fallback = (await getHotOffers(db, now)).map(post => post.slug);
+    expect(fallback).toEqual(['unpinned-offer', 'offer-6', 'offer-5', 'offer-4', 'offer-3']);
+    expect(fallback).not.toContain('newer-ai');
+  });
+  it('sets and clears pinned through POST, PUT, and PATCH without unpublishing the post', async () => {
+    const created = await invoke(postPost, jsonRequest('/api/posts', { ...base, slug: 'pin-me', category: 'AI & tech', status: 'published', pinned: true }, bearer), env);
+    expect(created.status).toBe(201);
+    let post = (await created.json() as { post: Post }).post;
+    expect(post.pinned).toBe(true);
+    const cleared = await invoke(putPost, jsonRequest(`/api/posts/${post.id}`, { pinned: false, expected_updated_at: post.updated_at }, bearer, 'PUT'), env, { id: post.id });
+    expect(cleared.status).toBe(200);
+    post = (await cleared.json() as { post: Post }).post;
+    expect(post).toMatchObject({ pinned: false, slug: 'pin-me', status: 'published', title: base.title });
+    const pinned = await invoke(patchPost, jsonRequest(`/api/posts/${post.id}`, { pinned: true, expected_updated_at: post.updated_at }, bearer, 'PATCH'), env, { id: post.id });
+    expect(pinned.status).toBe(200);
+    expect((await pinned.json() as { post: Post }).post.pinned).toBe(true);
+    expect(await getPostById(db, post.id, true)).toMatchObject({ status: 'published', pinned: true });
+    expect((await invoke(putPost, jsonRequest(`/api/posts/${post.id}`, { pinned: false }, {}, 'PUT'), env, { id: post.id })).status).toBe(401);
+    expect(await getPostById(db, post.id, true)).toMatchObject({ status: 'published', pinned: true });
   });
   async function seed() {
     const published = await createPost(db, validatePost({ ...base, slug: 'published', category: 'Apps', tags: ['useful'], status: 'published', published_at: '2020-01-01' }));
