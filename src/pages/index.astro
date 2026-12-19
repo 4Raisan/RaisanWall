@@ -86,12 +86,12 @@ function countdown(deadline: string | null) {
     {(q || tag) && <a class="text-link clear-wall-filter" data-wall-link href={wallLink(q ? 'q' : 'tag', '')}>Clear {q ? 'search' : 'tag'} <Icon name="close" size={13}/></a>}
     {showRanking && ranking && <AgentRanking ranking={ranking}/>}
     {ending.length > 0 && <section class="ending-offers" aria-labelledby="ending-title">
-      <h2 id="ending-title">Ending soon</h2>
+      <h2 class="sr-only" id="ending-title">Ending soon</h2>
       <div class:list={['ending-row', { 'ending-many': ending.length > 3 }]}>
         {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
           <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
           <span>{offer.title}</span>
-          <span class="ending-count">{countdown(offer.offer_end)}</span>
+          <span class="ending-count"><Icon name="clock" size={12}/>{countdown(offer.offer_end)}</span>
         </a>)}
       </div>
     </section>}
