@@ -1,6 +1,6 @@
 // Topics overlap. A student VPN trial can appear in three sections without changing its primary category.
 export const topics = [
-  { id: 'vps', label: 'VPS & cloud', terms: ['vps', 'cloud credits', 'hosting', 'gpu credits', 'cloud server', 'compute credits'] },
+  { id: 'vps', label: 'VPS & cloud', terms: ['vps', 'cloud credit', 'hosting', 'gpu credit', 'cloud server', 'compute credit', 'free compute', 'gpu +', 'virtual server', 'cloud compute'] },
   { id: 'students', label: 'Students', terms: ['student', 'education', 'university', 'academic'] },
   { id: 'domains', label: 'Domains & email', terms: ['domain', 'email hosting', 'mailbox', '.xyz'] },
   { id: 'trials', label: 'Trials & subscriptions', terms: ['trial', 'subscription', 'month free', 'months free', 'free for', '1 month', '2 months', '3 months', '6 months', '1 year'] },

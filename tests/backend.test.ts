@@ -347,6 +347,10 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
       expect(result.posts[0].category).toBe('Offers');
     }
     expect((await getPosts(db, { topic: 'vps' })).total).toBe(0);
+    for (const [i, title] of ['Free cloud credit', '$25 GPU + credits', 'Free compute', 'Cloud compute credit', 'Cloud era'].entries()) {
+      await createPost(db, validatePost({ ...base, slug: 'cloud-' + i, title, status: 'published' }));
+    }
+    expect((await getPosts(db, { topic: 'vps' })).total).toBe(4);
     expect(() => validateQuery({ topic: 'unknown' })).toThrow();
   });
   it('rejects stale row deletion without losing feature selections', async () => {
