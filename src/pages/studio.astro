@@ -43,6 +43,8 @@ const pageLink = (n: number) => { const params = new URLSearchParams(Astro.url.s
               aria-pressed={action.active ? 'true' : 'false'} title={action.label} aria-label={`${action.label} · ${post.title}`}>
               <Icon name={action.icon} size={17}/>
             </button>)}
+            {post.status !== 'archived' && <button class="icon-button" data-archive title="Archive" aria-label={`Archive ${post.title}`}><Icon name="archive" size={17}/></button>}
+            {(status === 'archived' || status === 'all') && <button class="icon-button" data-remove title="Delete permanently" aria-label={`Delete ${post.title}`}><Icon name="trash" size={17}/></button>}
             <button class="icon-button" title="Edit" data-edit={post.id} aria-label={`Edit ${post.title}`}><Icon name="edit" size={16}/></button>
           </div>
         </div>)}{result!.posts.length === 0 && <div class="empty-state"><Icon name="edit" size={30}/><h3>{q || status ? 'No posts match this filter.' : 'A blank wall. A fresh start.'}</h3><p>{q || status ? 'Change your filters to find the post you’re looking for.' : 'Start with a thought, a useful link, or your latest discovery.'}</p></div>}</div>

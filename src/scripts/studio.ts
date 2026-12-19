@@ -85,6 +85,22 @@ function closeEditor() {
   else editor?.close();
 }
 document.getElementById('new-post')?.addEventListener('click', () => openEditor());
+document.querySelectorAll<HTMLButtonElement>('[data-archive], [data-remove]').forEach(button => button.addEventListener('click', async () => {
+  const actions = button.closest<HTMLElement>('.post-actions')!;
+  const title = actions.parentElement!.querySelector('strong')!.textContent;
+  const remove = button.hasAttribute('data-remove');
+  if (remove && !confirm(`Permanently delete “${title}”? This cannot be undone.`)) return;
+  const path = `/api/posts/${actions.dataset.post}`;
+  button.disabled = true;
+  try {
+    await request(path, remove
+      ? { method: 'DELETE', headers: { 'If-Match': `"${actions.dataset.version}"` } }
+      : { method: 'PATCH', body: JSON.stringify({ status: 'archived', expected_updated_at: actions.dataset.version }) });
+    try { sessionStorage.setItem('studio-notice', remove ? 'Post deleted.' : 'Post archived. Find it in Archived.'); } catch {}
+    location.reload();
+  } catch (error) { toast(errorText(error), 4000); button.disabled = false; }
+}));
+
 document.querySelectorAll<HTMLButtonElement>('[data-feature]').forEach(button => button.addEventListener('click', async () => {
   const actions = button.closest<HTMLElement>('.post-actions')!;
   const path = `/api/posts/${actions.dataset.post}`;

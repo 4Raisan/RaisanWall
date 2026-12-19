@@ -126,11 +126,12 @@ export async function updatePost(db: D1Database, existing: Post, data: Validated
   } catch (error) { return databaseError(error); }
 }
 
-export async function deletePost(db: D1Database, id: string): Promise<void> {
+export async function deletePost(db: D1Database, id: string, version?: string): Promise<void> {
   const [result] = await db.batch([
-    db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
-    db.prepare('DELETE FROM settings WHERE key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
+    db.prepare('DELETE FROM posts WHERE id = ? AND (? IS NULL OR updated_at = ?)').bind(id, version ?? null, version ?? null),
+    db.prepare('DELETE FROM settings WHERE changes() > 0 AND key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
   ]);
+  if (!result.meta.changes && version) throw new HttpError('Post changed or was removed. Reload and try again.', 409);
   if (!result.meta.changes) throw new HttpError('Post not found.', 404);
 }
 

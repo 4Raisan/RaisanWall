@@ -39,7 +39,9 @@ export const DELETE: APIRoute = async ({ request, locals, params }) => {
     const env = locals.env as Env;
     const denied = await requireAuth(request, env);
     if (denied) return denied;
-    await deletePost(env.DB, params.id ?? '');
+    const match = request.headers.get('If-Match');
+    if (match !== null && !/^"[^"]+"$/.test(match)) throw new HttpError('Invalid post version.');
+    await deletePost(env.DB, params.id ?? '', match?.slice(1, -1));
     return json({ ok: true });
   } catch (error) { return errorResponse(error); }
 };
