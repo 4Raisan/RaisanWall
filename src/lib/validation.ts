@@ -165,7 +165,7 @@ export function validateSettings(input: unknown): Partial<Settings> {
 
 export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, 'status'>> & { status?: string } {
   const category = query.category ? choice(query.category, 'category', CATEGORIES) : '';
-  const status = query.status ? choice(query.status, 'status', STATUSES) : undefined;
+  const status = query.studio && query.status === 'working' ? 'working' : query.status ? choice(query.status, 'status', STATUSES) : undefined;
   const page = query.page ?? 1;
   const requestedLimit = query.limit ?? 12;
   if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) throw new HttpError('Invalid page.');

@@ -16,6 +16,7 @@ export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<P
   const clauses: string[] = [];
   const bindings: (string | number)[] = [];
   if (!options.studio) { clauses.push(visible); bindings.push(new Date().toISOString()); }
+  else if (options.status === 'working') clauses.push("status <> 'archived'");
   else if (options.status) { clauses.push('status = ?'); bindings.push(options.status); }
   if (options.category) { clauses.push('category = ?'); bindings.push(options.category); }
   if (options.tag) { clauses.push('EXISTS (SELECT 1 FROM json_each(posts.tags) WHERE json_each.value = ?)'); bindings.push(options.tag); }
