@@ -18,17 +18,18 @@ const rawPage = Number(params.get('page'));
 const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_000 ? rawPage : 1;
 const now = new Date();
 const showRanking = category === 'Thoughts' && !q && !tag;
-const [result, settings, hotOffers, ranking, categoryCounts] = await Promise.all([
+const [result, settings, markedOffers, ranking, categoryCounts] = await Promise.all([
   getPosts(db, { category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
   getHotOffers(db, now),
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
   getCategoryCounts(db, now),
 ]);
+const hotOffers = settings.hot_count === 'all' ? markedOffers : markedOffers.slice(0, Number(settings.hot_count));
 const hotSlugs = new Set(hotOffers.map(offer => offer.slug));
 const filtered = Boolean(category || q || tag);
 const visibleCategories = publicCategories(categoryCounts, category);
-const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : 3);
+const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : settings.ending_count === '4' ? 4 : 3);
 const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
 function wallLink(key: string, value: string) {
   const next = new URLSearchParams(params);
@@ -45,7 +46,7 @@ function countdown(deadline: string | null) {
   return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
 }
 ---
-<Layout title={`${settings.site_name} — ${settings.tagline}`} description={settings.description}>
+<Layout defaultTheme={settings.default_theme} title={`${settings.site_name} — ${settings.tagline}`} description={settings.description}>
   <main id="main" class="wall-main" data-wall>
     <h1 class="sr-only">RaisanWall posts</h1>
     <div class="wall-toolbar">

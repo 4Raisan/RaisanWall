@@ -73,7 +73,7 @@ describe('public wall defaults', () => {
     const index = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
     const wall = readFileSync(new URL('../src/styles/wall.css', import.meta.url), 'utf8');
     const themes = readFileSync(new URL('../src/styles/themes.css', import.meta.url), 'utf8');
-    expect(layout).toContain("data-theme={studio ? undefined : 'ocean'}");
+    expect(layout).toContain("defaultTheme = 'ocean'");
     expect(layout).toContain("'/og.png'");
     expect(layout).toContain('property="og:image"');
     expect(theme).toContain("root.dataset.theme || 'ocean'");

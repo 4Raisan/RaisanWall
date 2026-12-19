@@ -6,15 +6,15 @@ import '../styles/global.css';
 import '../styles/themes.css';
 import Icon from '../components/Icon.astro';
 import { authorCredit, authorName } from '../lib/author';
-interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
-const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false } = Astro.props;
+interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; defaultTheme?: string; }
+const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false, defaultTheme = 'ocean' } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
 import { THEMES, themeLabel } from '../lib/types';
 const socialImage = image || '/og.png';
 const socialUrl = new URL(socialImage, Astro.url.origin).href;
 ---
 <!doctype html>
-<html lang="en" data-theme={studio ? undefined : 'ocean'}>
+<html lang="en" data-theme={studio ? undefined : defaultTheme}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -47,7 +47,7 @@ const socialUrl = new URL(socialImage, Astro.url.origin).href;
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
           {!studio && <div class="theme-swatches" role="group" aria-label="Color theme">
-            {THEMES.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme} title={themeLabel(theme)} aria-label={`${themeLabel(theme)} theme`} aria-pressed={theme === 'ocean'}></button>)}
+            {THEMES.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme} title={themeLabel(theme)} aria-label={`${themeLabel(theme)} theme`} aria-pressed={theme === defaultTheme}></button>)}
           </div>}
         </div>
       </div>
