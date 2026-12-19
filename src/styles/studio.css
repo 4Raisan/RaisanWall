@@ -15,6 +15,10 @@
   .studio-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; }.studio-header .eyebrow { margin-bottom: 12px; }.studio-header h1 { font-size: 37px; line-height: 1.3; letter-spacing: -1.3px; }.studio-header h1 span { color: var(--accent); }.studio-header p { color: var(--muted); margin-top: 8px; font-size: 13px; }
   .studio-header-actions { display: flex; align-items: center; gap: 14px; }
   .studio-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 30px 0; }.studio-stats > div { background: white; border: 1px solid var(--line); border-radius: 9px; padding: 20px; display: flex; align-items: center; gap: 17px; color: #b49dce; }.studio-stats > div > span { display: flex; flex-direction: column; font-size: 10px; color: #a99daf; }.studio-stats strong { font: 650 24px/1.5 var(--display); color: #6c597f; letter-spacing: -.7px; }
+  .topic-tags { min-width: 0; margin: 12px 0; padding: 0; border: 0; }
+  .topic-tags legend { font-size: 12px; font-weight: 650; }
+  .topic-tags button { margin: 4px 3px 0 0; padding: 6px 9px; border: 1px solid var(--line); background: white; border-radius: 14px; font-size: 11px; }
+  .topic-tags button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); color: var(--accent-dark); }
   .studio-tabs { display: flex; gap: 25px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }.studio-tabs a { display: flex; align-items: center; gap: 8px; color: #9a8ca5; font-size: 12px; padding: 10px 0 15px; border-bottom: 2px solid transparent; }.studio-tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
   .studio-posts-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 20px; }.studio-filter { display: flex; gap: 9px; }.studio-filter input { max-width: 200px; }.studio-filter select { max-width: 135px; }
   .post-actions [data-remove]:hover { color: #af1f34; background: #ffe8ee; }

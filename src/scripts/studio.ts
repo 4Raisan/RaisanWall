@@ -61,6 +61,24 @@ function showCover(url: string) {
   image.hidden = !allowed;
   if (allowed) image.src = url; else image.removeAttribute('src');
 }
+const topicButtons = document.querySelectorAll<HTMLButtonElement>('[data-topic-tag]');
+function readTags() {
+  return field('tags').value.split(',').map(tag => tag.trim().replace(/^#/, '')).filter(Boolean);
+}
+function syncTopics() {
+  const tags = readTags().map(tag => tag.toLowerCase());
+  topicButtons.forEach(button => button.setAttribute('aria-pressed', String(tags.includes(button.dataset.topicTag!))));
+}
+field('tags')?.addEventListener('input', syncTopics);
+topicButtons.forEach(button => button.addEventListener('click', () => {
+  const key = button.dataset.topicTag!;
+  const tags = readTags().filter(tag => tag.toLowerCase() !== key);
+  if (button.getAttribute('aria-pressed') !== 'true') tags.push(key);
+  field('tags').value = tags.join(', ');
+  dirty = true;
+  syncTopics();
+}));
+
 function openEditor(post: Post | null = null) {
   if (!form || !editor) return;
   form.reset(); currentPost = post; dirty = false; busy = false;
@@ -77,7 +95,7 @@ function openEditor(post: Post | null = null) {
     for (const key of ['offer_start', 'offer_end', 'published_at'] as const) field(key).value = localDate(post[key]);
     (field('pinned') as HTMLInputElement).checked = post.pinned;
   }
-  updatePublishing(); showCover(post?.cover_image || ''); editor.showModal();
+  syncTopics(); updatePublishing(); showCover(post?.cover_image || ''); editor.showModal();
 }
 function closeEditor() {
   if (busy) { toast('Wait for the current action to finish.'); return; }
@@ -177,7 +195,7 @@ form?.addEventListener('submit', async event => {
   if (field('slug').value.trim()) data.slug = field('slug').value.trim();
   for (const key of ['cover_image', 'link_url', 'link_label', 'invite_code']) data[key] = field(key).value.trim() || null;
   for (const key of ['offer_start', 'offer_end']) data[key] = field(key).value ? new Date(field(key).value).toISOString() : null;
-  data.tags = field('tags').value.split(',').map(tag => tag.trim().replace(/^#/, '')).filter(Boolean);
+  data.tags = readTags();
   data.pinned = (field('pinned') as HTMLInputElement).checked;
   if (data.status === 'scheduled') data.published_at = currentPost?.published_at && localDate(currentPost.published_at) === field('published_at').value ? currentPost.published_at : new Date(field('published_at').value).toISOString();
   else if (data.status === 'published') data.published_at = currentPost?.published_at && Date.parse(currentPost.published_at) <= Date.now() ? currentPost.published_at : new Date().toISOString();
