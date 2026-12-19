@@ -4,10 +4,8 @@ import Icon from './Icon.astro';
 import type { Post } from '../lib/types';
 import { deriveExcerpt } from '../lib/content';
 import { cardExcerpt, categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
-import { legacyCoverBrands } from '../lib/cover-brands';
 
-const { post, hot } = Astro.props as { post: Post; hot: boolean };
-const brand = post.cover_image ? legacyCoverBrands[post.cover_image] : undefined;
+const { post, hot = false } = Astro.props as { post: Post; hot?: boolean };
 const offer = post.category === 'Offers' || post.offer_end || post.offer_start ? offerState(post.offer_start, post.offer_end) : null;
 const excerpt = cardExcerpt(post.excerpt) || cardExcerpt(deriveExcerpt(post.body, post.format));
 const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries()].slice(0, 2);
@@ -15,17 +13,14 @@ const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries
 <article class="wall-note" data-note-id={post.id}>
   <div class="note-banner">
     <PostMark title={post.title} image={post.cover_image} category={post.category}/>
-    {brand
-      ? <span class="note-brand-name">{brand}</span>
-      : <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}
   </div>
+  <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>
   <div class="note-meta">
     {hot && <span class="note-hot" title="Hot offer"><Icon name="flame" size={16}/><span class="sr-only">Hot offer</span></span>}
     {post.pinned && <span class="note-pinned" title="Pinned"><Icon name="pin" size={14}/><span class="sr-only">Pinned</span></span>}
     <span class="category-label"><Icon name={categoryIcons[post.category]} size={13}/>{post.category}</span>
     <time datetime={post.published_at || undefined}>{relativeDate(post.published_at)}</time>
   </div>
-  {brand && <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>}
   {excerpt && <p class="note-excerpt">{excerpt}</p>}
   <div class="note-badges">
     {offer && <span class:list={['note-badge', offer.toLowerCase()]}>{offer}</span>}
