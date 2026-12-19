@@ -19,6 +19,12 @@
   .ending-offers h2 { font-size: 15px; margin-bottom: 7px; }
   .ending-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .ending-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px; color: var(--ink); background: var(--surface); border: var(--card-border-width, 1px) solid var(--line); border-radius: var(--card-radius, 14px); font-size: 12px; font-weight: 650; box-shadow: var(--note-shadow, 2px 2px 0 var(--line)); transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease; overflow-wrap: anywhere; }
+  @media (min-width: 1101px) {
+    .ending-many { grid-template-columns: repeat(auto-fit, minmax(208px, 1fr)); }
+    .ending-many .ending-note { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+    .ending-many .ending-note > :first-child { grid-row: span 2; }
+    .ending-many .ending-count { justify-self: start; }
+  }
   .ending-note:hover { transform: translate(-2px, -2px); box-shadow: var(--note-lift, 4px 4px 0 var(--ink)); }
   .wall-main a.ending-note:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--line); }
   .ending-count { padding: 3px 6px; border-radius: 4px; background: var(--deadline-bg, var(--tint)); color: var(--deadline-ink, var(--accent-dark)); font-size: 10px; white-space: nowrap; }

@@ -27,7 +27,7 @@ const [result, settings, hotOffers, ranking, categoryCounts] = await Promise.all
 ]);
 const filtered = Boolean(category || q || tag);
 const visibleCategories = publicCategories(categoryCounts, category);
-const ending = await getEndingOffers(db, now);
+const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : 3);
 const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
 function wallLink(key: string, value: string) {
   const next = new URLSearchParams(params);
@@ -71,7 +71,7 @@ function countdown(deadline: string | null) {
     {showRanking && ranking && <AgentRanking ranking={ranking}/>}
     {ending.length > 0 && <section class="ending-offers" aria-labelledby="ending-title">
       <h2 id="ending-title">Ending soon</h2>
-      <div class="ending-row">
+      <div class:list={['ending-row', { 'ending-many': ending.length > 3 }]}>
         {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
           <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
           <span>{offer.title}</span>

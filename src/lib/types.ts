@@ -55,6 +55,7 @@ export interface PostsResult {
   pages: number;
 }
 export interface Settings {
+  ending_count: string;
   site_name: string;
   tagline: string;
   description: string;

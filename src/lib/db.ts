@@ -155,7 +155,7 @@ export async function getFeatures(db: D1Database, ids: string[]) {
 
 export async function getSettings(db: D1Database): Promise<Settings> {
   const defaults: Settings = {
-    site_name: 'RaisanWall', tagline: defaultTagline,
+    ending_count: '3', site_name: 'RaisanWall', tagline: defaultTagline,
     description: 'Discover useful apps, AI experiments, games, good deals, and thoughts worth sharing.',
     author_name: authorName, author_bio: authorBio,
     launch_date: new Date().toISOString(), github_url: authorGithub, contact_url: '',
@@ -210,7 +210,7 @@ export async function saveCodingAgentRanking(db: D1Database, draft: RankingWrite
 }
 
 export async function updateSettings(db: D1Database, data: Partial<Settings>): Promise<Settings> {
-  const allowed = ['site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
+  const allowed = ['ending_count', 'site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
   const statements = Object.entries(data).filter(([key]) => allowed.includes(key)).map(([key, value]) =>
     db.prepare('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value));
   if (statements.length) await db.batch(statements);
