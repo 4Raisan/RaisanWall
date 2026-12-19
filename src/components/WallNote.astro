@@ -5,7 +5,7 @@ import type { Post } from '../lib/types';
 import { deriveExcerpt } from '../lib/content';
 import { cardExcerpt, categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
 
-const { post } = Astro.props as { post: Post };
+const { post, hot = false } = Astro.props as { post: Post; hot?: boolean };
 const offer = post.category === 'Offers' || post.offer_end || post.offer_start ? offerState(post.offer_start, post.offer_end) : null;
 const excerpt = cardExcerpt(post.excerpt) || cardExcerpt(deriveExcerpt(post.body, post.format));
 const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries()].slice(0, 2);
@@ -16,6 +16,7 @@ const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries
   </div>
   <h3><a class="note-link" href={`/post/${post.slug}`} data-note-link>{post.title}</a></h3>
   <div class="note-meta">
+    {hot && <span class="note-hot" title="Hot offer"><Icon name="flame" size={16}/><span class="sr-only">Hot offer</span></span>}
     {post.pinned && <span class="note-pinned" title="Pinned"><Icon name="pin" size={14}/><span class="sr-only">Pinned</span></span>}
     <span class="category-label"><Icon name={categoryIcons[post.category]} size={13}/>{post.category}</span>
     <time datetime={post.published_at || undefined}>{relativeDate(post.published_at)}</time>

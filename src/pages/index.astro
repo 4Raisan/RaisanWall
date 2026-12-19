@@ -25,9 +25,10 @@ const [result, settings, hotOffers, ranking, categoryCounts] = await Promise.all
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
   getCategoryCounts(db, now),
 ]);
+const hotSlugs = new Set(hotOffers.map(offer => offer.slug));
 const filtered = Boolean(category || q || tag);
 const visibleCategories = publicCategories(categoryCounts, category);
-const ending = await getEndingOffers(db, result.posts.slice(0, 4).map(post => post.id), now);
+const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : 3);
 const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
 function wallLink(key: string, value: string) {
   const next = new URLSearchParams(params);
@@ -39,6 +40,7 @@ function wallLink(key: string, value: string) {
 const pageTarget = wallPageTarget(page, result.pages);
 if (pageTarget) return Astro.redirect(wallLink('page', pageTarget === 1 ? '' : String(pageTarget)));
 function countdown(deadline: string | null) {
+  if (!deadline) return 'Ending soon';
   const days = Math.ceil((Date.parse(deadline || '') - now.getTime()) / 86_400_000);
   return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
 }
@@ -70,7 +72,7 @@ function countdown(deadline: string | null) {
     {showRanking && ranking && <AgentRanking ranking={ranking}/>}
     {ending.length > 0 && <section class="ending-offers" aria-labelledby="ending-title">
       <h2 id="ending-title">Ending soon</h2>
-      <div class="ending-row">
+      <div class:list={['ending-row', { 'ending-many': ending.length > 3 }]}>
         {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
           <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
           <span>{offer.title}</span>
@@ -80,7 +82,7 @@ function countdown(deadline: string | null) {
     </section>}
     <div class:list={['wall-feed-layout', { 'with-hot-offers': hotOffers.length > 0 }]}>
       {hotOffers.length > 0 && <aside class="hot-offers" aria-labelledby="hot-offers-title">
-        <h2 id="hot-offers-title"><Icon name="spark" size={15}/> Hot offers</h2>
+        <h2 id="hot-offers-title"><Icon name="flame" size={17}/> Hot offers</h2>
         <ul>
           {hotOffers.map(offer => <li>
             <a href={`/post/${offer.slug}`} class="hot-offer-link">
@@ -97,7 +99,7 @@ function countdown(deadline: string | null) {
           {result.posts.some(post => post.tags.includes('sample')) && <span class="sample-label">Includes local sample posts</span>}
         </div>
         <div class="post-grid" id="post-grid">
-          {result.posts.map(post => <WallNote post={post}/>)}
+          {result.posts.map(post => <WallNote post={post} hot={hotSlugs.has(post.slug)}/>)}
         </div>
         {result.posts.length === 0 && <div class="empty-state">
           <h2>{filtered ? 'Nothing here just yet.' : 'Nothing on the wall yet.'}</h2>

@@ -1,17 +1,19 @@
 (() => {
   const key = 'raisanwall-theme';
   const root = document.documentElement;
-  const themes = ['signal-yellow', 'newsprint', 'terminal', 'signal'];
   const themeColors = {
     'signal-yellow': '#f8e56b',
     newsprint: '#f3ecdf',
     terminal: '#07110c',
-    signal: '#f6f4ef',
+    signal: '#410e1e',
+    white: '#ffffff',
+    dark: '#09090b',
+    ocean: '#c7eaff',
   };
   let selected = 'signal-yellow';
   try {
     const saved = localStorage.getItem(key);
-    if (themes.includes(saved)) selected = saved;
+    if (Object.hasOwn(themeColors, saved)) selected = saved;
   } catch {}
   root.dataset.theme = selected;
   const color = document.querySelector('meta[name="theme-color"]');

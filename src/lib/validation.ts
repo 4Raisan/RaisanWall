@@ -150,6 +150,7 @@ export function validateSettings(input: unknown): Partial<Settings> {
   for (const key of ['github_url', 'contact_url'] as const) {
     if (data[key] !== undefined) result[key] = validateUrl(data[key], key) ?? '';
   }
+  if (data.ending_count !== undefined) result.ending_count = choice(data.ending_count, 'ending_count', ['3', '5']);
   if (data.launch_date !== undefined) {
     const date = validateDate(data.launch_date, 'launch_date');
     if (!date) throw new HttpError('launch_date is required.');

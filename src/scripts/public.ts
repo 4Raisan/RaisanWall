@@ -77,12 +77,34 @@ function savedView() {
   try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
 }
 
+// Size each track span from the card itself, including late cover and font changes.
+// Sparse auto-placement preserves reading order as the shortest column fills.
+const sizes = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    const card = entry.target as HTMLElement;
+    card.style.setProperty('--rows', String(Math.ceil((entry.borderBoxSize[0].blockSize + 16) / 4)));
+  }
+});
+function packGrid(grid: HTMLElement | null) {
+  sizes.disconnect();
+  if (!grid || grid.classList.contains('list-view')) return;
+  const cards = Array.from(grid.querySelectorAll<HTMLElement>('.wall-note'));
+  const heights = cards.map(card => card.offsetHeight);
+  cards.forEach((card, index) => {
+    card.style.setProperty('--rows', String(Math.ceil((heights[index] + 16) / 4)));
+    sizes.observe(card, { box: 'border-box' });
+  });
+  grid.classList.add('packed');
+}
+
 function applyView(view: string, animate = false) {
   const root = wall();
   const previous = animate && root && !motion.matches
     ? new Map(Array.from(root.querySelectorAll<HTMLElement>('[data-note-id]'), note => [note.dataset.noteId || '', note.getBoundingClientRect()]))
     : null;
-  document.querySelector('#post-grid')?.classList.toggle('list-view', view === 'list');
+  const grid = document.querySelector<HTMLElement>('#post-grid');
+  grid?.classList.toggle('list-view', view === 'list');
+  packGrid(grid);
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle('active', active);
@@ -236,4 +258,23 @@ if (backToWall && location.pathname.startsWith('/post/') && document.referrer) {
 }
 if (location.pathname === '/' || location.pathname.startsWith('/post/')) {
   fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname }), keepalive: true }).catch(() => {});
+}
+
+// Keep the native pointer for precision and add a small theme-colored echo.
+if (document.documentElement.hasAttribute('data-theme')) {
+  const pointer = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const echo = document.createElement('span');
+  echo.className = 'pointer-echo';
+  echo.setAttribute('aria-hidden', 'true');
+  const hide = () => echo.remove();
+  pointer.addEventListener('change', hide);
+  window.addEventListener('blur', hide);
+  document.documentElement.addEventListener('pointerleave', hide);
+  document.addEventListener('pointermove', event => {
+    if (!pointer.matches || event.pointerType !== 'mouse' || !(event.target instanceof Element)
+      || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return hide();
+    echo.style.translate = `${event.clientX}px ${event.clientY}px`;
+    echo.classList.toggle('interactive', !!event.target.closest('a, button'));
+    if (!echo.isConnected) document.body.appendChild(echo);
+  }, { passive: true });
 }

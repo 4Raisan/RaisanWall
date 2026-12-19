@@ -1,3 +1,4 @@
+import { dateLabel } from '../lib/display';
 import { toast } from './public';
 import type { Post } from '../lib/types';
 
@@ -84,6 +85,31 @@ function closeEditor() {
   else editor?.close();
 }
 document.getElementById('new-post')?.addEventListener('click', () => openEditor());
+document.querySelectorAll<HTMLButtonElement>('[data-feature]').forEach(button => button.addEventListener('click', async () => {
+  const actions = button.closest<HTMLElement>('.post-actions')!;
+  const path = `/api/posts/${actions.dataset.post}`;
+  const feature = button.dataset.feature;
+  const enabled = button.getAttribute('aria-pressed') !== 'true';
+  button.disabled = true;
+  try {
+    if (feature === 'pinned') {
+      const { post } = await request<{ post: Post }>(path, {
+        method: 'PATCH', body: JSON.stringify({ pinned: enabled, expected_updated_at: actions.dataset.version }),
+      });
+      actions.dataset.version = post.updated_at;
+      const time = actions.parentElement!.querySelector('time')!;
+      time.dateTime = post.updated_at;
+      time.textContent = dateLabel(post.updated_at);
+    } else {
+      await request(`${path}/feature`, { method: 'PUT', body: JSON.stringify({ feature, enabled }) });
+    }
+    button.setAttribute('aria-pressed', String(enabled));
+    toast(feature === 'pinned' ? (enabled ? 'Post pinned' : 'Post unpinned')
+      : enabled ? `Marked for ${button.title}` : feature === 'ending' ? 'Back to automatic deadlines' : 'Removed from Hot offers');
+  } catch (error) { toast(errorText(error), 4000); }
+  finally { button.disabled = false; }
+}));
+
 document.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach(button => button.addEventListener('click', async () => {
   button.disabled = true;
   try { const { post } = await request<{ post: Post }>(`/api/posts/${button.dataset.edit}`); openEditor(post); }

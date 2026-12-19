@@ -7,7 +7,7 @@ import { mediaWritable, referencedMedia } from './offer-lifecycle';
 interface PostRow extends Omit<Post, 'tags' | 'pinned'> { tags: string; pinned: number }
 function toPost(row: PostRow): Post { return { ...row, tags: JSON.parse(row.tags), pinned: row.pinned === 1 }; }
 const visible = "status IN ('published', 'scheduled') AND published_at IS NOT NULL AND julianday(published_at) <= julianday(?)";
-const activeOffers = `category = 'Offers' AND ${visible}
+const activeOffers = `${visible}
   AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
   AND (offer_end IS NULL OR julianday(offer_end) > julianday(?))`;
 
@@ -42,45 +42,30 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
   return row ? toPost(row) : null;
 }
 
-export async function getEndingOffers(db: D1Database, excluded: string[], now = new Date()) {
+export async function getEndingOffers(db: D1Database, now = new Date(), slots: 3 | 5 = 3) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
-    SELECT slug, title, offer_end, cover_image, category FROM posts
-    WHERE ${activeOffers}
-      AND offer_end IS NOT NULL
-      AND id NOT IN (SELECT value FROM json_each(?))
-    ORDER BY julianday(offer_end), id
-    LIMIT 3
-  `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
+    WITH candidates AS (
+      SELECT id, slug, title, offer_end, cover_image, category,
+        EXISTS(SELECT 1 FROM settings WHERE key = 'ending:' || posts.id) AS marked
+      FROM posts WHERE ${activeOffers}
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (ORDER BY marked DESC, offer_end IS NULL, julianday(offer_end), id) AS position
+      FROM candidates WHERE marked OR offer_end IS NOT NULL
+    )
+    SELECT * FROM ranked WHERE marked OR position <= ? ORDER BY position
+  `).bind(timestamp, timestamp, timestamp, slots).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
   return results;
 }
 
-const hotOfferColumns = `slug, title, cover_image, category, pinned`;
-type HotOffer = Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number };
-/** Curated Hot Offers: active pins outside Thoughts. Enough for a full lineup (7+) without a second page. */
-const HOT_OFFERS_PINNED_LIMIT = 12;
-/** Automatic lineup used only when nothing outside Thoughts is pinned and still active. */
-const HOT_OFFERS_FALLBACK_LIMIT = 5;
-
 export async function getHotOffers(db: D1Database, now = new Date()) {
   const timestamp = now.toISOString();
-  const curated = await db.prepare(`
-    SELECT ${hotOfferColumns} FROM posts
-    WHERE ${visible}
-      AND category != 'Thoughts'
-      AND pinned = 1
-      AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
-      AND (offer_end IS NULL OR julianday(offer_end) > julianday(?))
-    ORDER BY julianday(published_at) DESC, id DESC
-    LIMIT ${HOT_OFFERS_PINNED_LIMIT}
-  `).bind(timestamp, timestamp, timestamp).all<HotOffer>();
-  if (curated.results.length) return curated.results;
   const { results } = await db.prepare(`
-    SELECT ${hotOfferColumns} FROM posts
+    SELECT slug, title, cover_image, category, pinned FROM posts
     WHERE ${activeOffers}
+      AND EXISTS(SELECT 1 FROM settings WHERE key = 'hot:' || posts.id)
     ORDER BY pinned DESC, julianday(published_at) DESC, id DESC
-    LIMIT ${HOT_OFFERS_FALLBACK_LIMIT}
-  `).bind(timestamp, timestamp, timestamp).all<HotOffer>();
+  `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number }>();
   return results;
 }
 
@@ -141,18 +126,41 @@ export async function updatePost(db: D1Database, existing: Post, data: Validated
 }
 
 export async function deletePost(db: D1Database, id: string): Promise<void> {
-  const result = await db.prepare('DELETE FROM posts WHERE id = ?').bind(id).run();
+  const [result] = await db.batch([
+    db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM settings WHERE key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
+  ]);
   if (!result.meta.changes) throw new HttpError('Post not found.', 404);
+}
+
+// Independent keys let two Studio actions change different posts without overwriting a list.
+export async function setFeature(db: D1Database, id: string, feature: 'hot' | 'ending', enabled: boolean) {
+  const key = `${feature}:${id}`;
+  if (enabled) {
+    const result = await db.prepare(`INSERT INTO settings(key, value)
+      SELECT ?, '1' FROM posts WHERE id = ? ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .bind(key, id).run();
+    if (!result.meta.changes) throw new HttpError('Post not found.', 404);
+  } else {
+    await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run();
+  }
+}
+
+export async function getFeatures(db: D1Database, ids: string[]) {
+  const keys = ids.flatMap(id => [`hot:${id}`, `ending:${id}`]);
+  const rows = await db.prepare('SELECT key FROM settings WHERE key IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(keys)).all<{ key: string }>();
+  return new Set(rows.results.map(row => row.key));
 }
 
 export async function getSettings(db: D1Database): Promise<Settings> {
   const defaults: Settings = {
-    site_name: 'RaisanWall', tagline: defaultTagline,
+    ending_count: '3', site_name: 'RaisanWall', tagline: defaultTagline,
     description: 'Discover useful apps, AI experiments, games, good deals, and thoughts worth sharing.',
     author_name: authorName, author_bio: authorBio,
     launch_date: new Date().toISOString(), github_url: authorGithub, contact_url: '',
   };
-  const rows = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>();
+  const rows = await db.prepare(`SELECT key, value FROM settings WHERE key NOT GLOB 'hot:*' AND key NOT GLOB 'ending:*'`).all<{ key: string; value: string }>();
   for (const row of rows.results) if (Object.hasOwn(defaults, row.key)) defaults[row.key as keyof Settings] = row.value;
   if (defaults.author_name === legacyAuthor.author_name) defaults.author_name = authorName;
   if (defaults.author_bio === legacyAuthor.author_bio) defaults.author_bio = authorBio;
@@ -202,7 +210,7 @@ export async function saveCodingAgentRanking(db: D1Database, draft: RankingWrite
 }
 
 export async function updateSettings(db: D1Database, data: Partial<Settings>): Promise<Settings> {
-  const allowed = ['site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
+  const allowed = ['ending_count', 'site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
   const statements = Object.entries(data).filter(([key]) => allowed.includes(key)).map(([key, value]) =>
     db.prepare('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value));
   if (statements.length) await db.batch(statements);
