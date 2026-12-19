@@ -256,3 +256,22 @@ if (backToWall && location.pathname.startsWith('/post/') && document.referrer) {
 if (location.pathname === '/' || location.pathname.startsWith('/post/')) {
   fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: location.pathname }), keepalive: true }).catch(() => {});
 }
+
+// Keep the native pointer for precision and add a small theme-colored echo.
+if (document.documentElement.hasAttribute('data-theme')) {
+  const pointer = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const echo = document.createElement('span');
+  echo.className = 'pointer-echo';
+  echo.setAttribute('aria-hidden', 'true');
+  const hide = () => echo.remove();
+  pointer.addEventListener('change', hide);
+  window.addEventListener('blur', hide);
+  document.documentElement.addEventListener('pointerleave', hide);
+  document.addEventListener('pointermove', event => {
+    if (!pointer.matches || event.pointerType !== 'mouse' || !(event.target instanceof Element)
+      || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return hide();
+    echo.style.translate = `${event.clientX}px ${event.clientY}px`;
+    echo.classList.toggle('interactive', !!event.target.closest('a, button'));
+    if (!echo.isConnected) document.body.append(echo);
+  }, { passive: true });
+}

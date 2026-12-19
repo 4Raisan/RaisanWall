@@ -129,6 +129,19 @@
 }
 
 @layer responsive {
+  .pointer-echo {
+    position: fixed;
+    inset: -6px auto auto -6px;
+    z-index: 100;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    pointer-events: none;
+    transition: translate 90ms ease-out, scale 140ms ease-out, opacity 140ms ease-out;
+  }
+  .pointer-echo.interactive { scale: 2; opacity: .68; }
   .public-header { height: auto; padding: 14px 0 10px; }
   .public-header .header-inner { width: min(100% - 2 * clamp(16px, 3vw, 40px), 1280px); padding: 0; gap: 22px; min-height: 34px; }
   .public-header .header-actions { gap: 8px; }
