@@ -21,7 +21,7 @@ const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_00
 const now = new Date();
 const showRanking = category === 'Thoughts' && !q && !tag;
 const [result, settings, markedOffers, ranking, categoryCounts] = await Promise.all([
-  getPosts(db, { topic: topic?.id, category, q, tag, sort, page, limit: 20 }),
+  getPosts(db, { topic: topic?.id, category, q, tag, sort, page, limit: 28 }),
   getSettings(db),
   getHotOffers(db, now),
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
