@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import { isAuthenticated, loginConfigured } from '../lib/auth';
-import { getCodingAgentRanking, getPosts, getSettings, getStats } from '../lib/db';
+import { getCodingAgentRanking, getFeatures, getPosts, getSettings, getStats } from '../lib/db';
 import { categories, dateLabel } from '../lib/display';
 import { RANKING_LIMITS } from '../lib/ranking';
 import '../styles/studio.css';
@@ -17,6 +17,7 @@ const rawStatus = Astro.url.searchParams.get('status') || '';
 const status = ['draft', 'published', 'scheduled', 'archived'].includes(rawStatus) ? rawStatus : '';
 const q = (Astro.url.searchParams.get('q') || '').replaceAll('\0', '').slice(0, 200);
 const [result, settings, stats, ranking] = authenticated ? await Promise.all([getPosts(env.DB, { studio: true, page, status, q, limit: 20 }), getSettings(env.DB), getStats(env.DB), getCodingAgentRanking(env.DB)]) : [null, null, null, null];
+const features = result && section === 'posts' ? await getFeatures(env.DB, result.posts.map(post => post.id)) : new Set<string>();
 const pageLink = (n: number) => { const params = new URLSearchParams(Astro.url.searchParams); params.set('page', String(n)); return `/studio?${params}`; };
 ---
 <Layout title="Publishing studio — RaisanWall" studio>
@@ -26,7 +27,19 @@ const pageLink = (n: number) => { const params = new URLSearchParams(Astro.url.s
       <div class="studio-stats"><div><Icon name="grid"/><span><strong>{stats!.posts}</strong>Public posts</span></div><div><Icon name="eye"/><span><strong>{stats!.visits.toLocaleString()}</strong>Page visits</span></div><div><Icon name="calendar"/><span><strong>{dateLabel(stats!.started_at)}</strong>Started sharing</span></div><div><Icon name="clock"/><span><strong>{dateLabel(stats!.last_updated)}</strong>Last update</span></div></div>
       <nav class="studio-tabs" aria-label="Studio sections"><a href="/studio" class:list={{ active: section === 'posts' }}><Icon name="list" size={17}/>Your posts</a><a href="/studio?section=settings" class:list={{ active: section === 'settings' }}><Icon name="settings" size={17}/>Wall settings</a><a href="/studio?section=ranking" class:list={{ active: section === 'ranking' }}><Icon name="spark" size={17}/>Rankings</a><a href="/studio?section=agent" class:list={{ active: section === 'agent' }}><Icon name="code" size={17}/>Agent connection</a></nav>
       {section === 'posts' && <section class="studio-posts"><div class="studio-posts-toolbar"><form method="get" action="/studio" class="studio-filter"><label for="studio-search" class="sr-only">Search your posts</label><input id="studio-search" type="search" name="q" placeholder="Find a post…" value={q} maxlength="200"/><label for="status-filter" class="sr-only">Post status</label><select id="status-filter" name="status"><option value="">All statuses</option>{['draft', 'published', 'scheduled', 'archived'].map(value => <option value={value} selected={status === value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select><button class="button subtle" type="submit">Filter</button></form><button class="button primary" id="new-post"><Icon name="plus" size={17}/>New post</button></div>
-        <div class="post-table"><div class="post-table-head"><span>POST</span><span>STATUS</span><span>UPDATED</span><span></span></div>{result!.posts.map(post => <div class="post-table-row"><div><button class="post-edit-title" data-edit={post.id}>{post.pinned && <Icon name="pin" size={12}/>}<strong>{post.title}</strong></button><span>{post.category}<span class="signoff-dot">·</span>{post.tags.includes('sample') ? 'Sample post' : post.slug}</span></div><span class={`post-status ${post.status === 'scheduled' && post.published_at && Date.parse(post.published_at) <= Date.now() ? 'published' : post.status}`}>{post.status === 'scheduled' && post.published_at && Date.parse(post.published_at) <= Date.now() ? 'Published' : post.status}</span><time datetime={post.updated_at}>{dateLabel(post.updated_at)}</time><button class="icon-button" data-edit={post.id} aria-label={`Edit ${post.title}`}><Icon name="edit" size={16}/></button></div>)}{result!.posts.length === 0 && <div class="empty-state"><Icon name="edit" size={30}/><h3>{q || status ? 'No posts match this filter.' : 'A blank wall. A fresh start.'}</h3><p>{q || status ? 'Change your filters to find the post you’re looking for.' : 'Start with a thought, a useful link, or your latest discovery.'}</p></div>}</div>
+        <div class="post-table"><div class="post-table-head"><span>POST</span><span>STATUS</span><span>UPDATED</span><span>ACTIONS</span></div>{result!.posts.map(post => <div class="post-table-row"><div><button class="post-edit-title" data-edit={post.id}><strong>{post.title}</strong></button><span>{post.category}<span class="signoff-dot">·</span>{post.tags.includes('sample') ? 'Sample post' : post.slug}</span></div><span class={`post-status ${post.status === 'scheduled' && post.published_at && Date.parse(post.published_at) <= Date.now() ? 'published' : post.status}`}>{post.status === 'scheduled' && post.published_at && Date.parse(post.published_at) <= Date.now() ? 'Published' : post.status}</span><time datetime={post.updated_at}>{dateLabel(post.updated_at)}</time>
+          <div class="post-actions" data-post={post.id} data-version={post.updated_at}>
+            {[
+              { key: 'pinned', label: 'Pin', icon: 'pin', active: post.pinned },
+              { key: 'hot', label: 'Hot offers', icon: 'flame', active: features.has(`hot:${post.id}`) },
+              { key: 'ending', label: 'Ending soon', icon: 'clock', active: features.has(`ending:${post.id}`) },
+            ].map(action => <button type="button" class="icon-button" data-feature={action.key}
+              aria-pressed={action.active ? 'true' : 'false'} title={action.label} aria-label={`${action.label} · ${post.title}`}>
+              <Icon name={action.icon} size={17}/>
+            </button>)}
+            <button class="icon-button" title="Edit" data-edit={post.id} aria-label={`Edit ${post.title}`}><Icon name="edit" size={16}/></button>
+          </div>
+        </div>)}{result!.posts.length === 0 && <div class="empty-state"><Icon name="edit" size={30}/><h3>{q || status ? 'No posts match this filter.' : 'A blank wall. A fresh start.'}</h3><p>{q || status ? 'Change your filters to find the post you’re looking for.' : 'Start with a thought, a useful link, or your latest discovery.'}</p></div>}</div>
         {result!.pages > 1 && <nav class="pagination" aria-label="Studio pagination">{page > 1 ? <a class="button subtle" href={pageLink(page - 1)}>Previous</a> : <span></span>}<span>{result!.total} posts · Page {page} of {result!.pages}</span>{page < result!.pages ? <a class="button subtle" href={pageLink(page + 1)}>Next</a> : <span></span>}</nav>}
         <p class="studio-helper">Posts tagged <strong>#sample</strong> are demonstration content, not real announcements or offers. Edit or delete them to make this wall yours. Public pages may take up to 30 seconds to refresh.</p>
       </section>}
