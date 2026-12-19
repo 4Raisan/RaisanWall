@@ -25,6 +25,7 @@ const [result, settings, hotOffers, ranking, categoryCounts] = await Promise.all
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
   getCategoryCounts(db, now),
 ]);
+const hotSlugs = new Set(hotOffers.map(offer => offer.slug));
 const filtered = Boolean(category || q || tag);
 const visibleCategories = publicCategories(categoryCounts, category);
 const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : 3);
@@ -98,7 +99,7 @@ function countdown(deadline: string | null) {
           {result.posts.some(post => post.tags.includes('sample')) && <span class="sample-label">Includes local sample posts</span>}
         </div>
         <div class="post-grid" id="post-grid">
-          {result.posts.map(post => <WallNote post={post}/>)}
+          {result.posts.map(post => <WallNote post={post} hot={hotSlugs.has(post.slug)}/>)}
         </div>
         {result.posts.length === 0 && <div class="empty-state">
           <h2>{filtered ? 'Nothing here just yet.' : 'Nothing on the wall yet.'}</h2>

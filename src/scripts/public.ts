@@ -272,6 +272,6 @@ if (document.documentElement.hasAttribute('data-theme')) {
       || event.target.closest('input, textarea, select, dialog, [contenteditable]')) return hide();
     echo.style.translate = `${event.clientX}px ${event.clientY}px`;
     echo.classList.toggle('interactive', !!event.target.closest('a, button'));
-    if (!echo.isConnected) document.body.append(echo);
+    if (!echo.isConnected) document.body.appendChild(echo);
   }, { passive: true });
 }
