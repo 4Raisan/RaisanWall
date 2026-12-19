@@ -77,6 +77,14 @@ export async function getHotOffers(db: D1Database, now = new Date()) {
   return results;
 }
 
+// The sitemap needs a consistent list of public URLs, without loading full article bodies.
+export async function getSitemapPosts(db: D1Database, now = new Date()) {
+  const { results } = await db.prepare(`SELECT slug, category, published_at, updated_at FROM posts
+    WHERE ${visible} ORDER BY slug`).bind(now.toISOString())
+    .all<Pick<Post, 'slug' | 'category' | 'published_at' | 'updated_at'>>();
+  return results;
+}
+
 export async function getCategoryCounts(db: D1Database, now = new Date()) {
   const { results } = await db.prepare(`SELECT category, COUNT(*) AS count FROM posts WHERE ${visible} GROUP BY category`)
     .bind(now.toISOString()).all<{ category: string; count: number }>();

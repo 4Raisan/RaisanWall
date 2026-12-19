@@ -817,6 +817,9 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(xml).toContain('<loc>https://wall.test/post/scheduled</loc>');
     expect(xml).toContain('<loc>https://wall.test/post/extra-0</loc>');
     expect(xml).toContain('<loc>https://wall.test/post/extra-30</loc>');
+    expect(xml).toContain('<loc>https://wall.test/?page=2</loc>');
+    expect(xml).toContain('<loc>https://wall.test/?category=Apps</loc>');
+    expect(xml).toMatch(/extra-30<\/loc><lastmod>\d{4}-\d\d-\d\dT[^<]+Z<\/lastmod>/);
     expect(xml).not.toContain('/post/draft');
     expect(xml).not.toContain('/post/future');
     expect(xml).not.toContain('/post/archived-note');
@@ -840,7 +843,8 @@ it('robots.txt allows the public wall and points at the live sitemap', () => {
 
 it('public pages ask crawlers to index and link the sitemap', () => {
   const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
-  expect(layout).toContain('studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />');
+  expect(layout).toContain("studio ? 'noindex, nofollow' : noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'");
+  expect(layout).toContain('!studio && !noindex && <link rel="canonical"');
   expect(layout).toContain('rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml"');
   expect(layout).toContain('<meta name="author" content={authorName} />');
   expect(layout).toContain('curated by {authorCredit}');
