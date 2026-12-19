@@ -123,8 +123,31 @@ export async function updatePost(db: D1Database, existing: Post, data: Validated
 }
 
 export async function deletePost(db: D1Database, id: string): Promise<void> {
-  const result = await db.prepare('DELETE FROM posts WHERE id = ?').bind(id).run();
+  const [result] = await db.batch([
+    db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM settings WHERE key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
+  ]);
   if (!result.meta.changes) throw new HttpError('Post not found.', 404);
+}
+
+// Independent keys let two Studio actions change different posts without overwriting a list.
+export async function setFeature(db: D1Database, id: string, feature: 'hot' | 'ending', enabled: boolean) {
+  const key = `${feature}:${id}`;
+  if (enabled) {
+    const result = await db.prepare(`INSERT INTO settings(key, value)
+      SELECT ?, '1' FROM posts WHERE id = ? ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .bind(key, id).run();
+    if (!result.meta.changes) throw new HttpError('Post not found.', 404);
+  } else {
+    await db.prepare('DELETE FROM settings WHERE key = ?').bind(key).run();
+  }
+}
+
+export async function getFeatures(db: D1Database, ids: string[]) {
+  const keys = ids.flatMap(id => [`hot:${id}`, `ending:${id}`]);
+  const rows = await db.prepare('SELECT key FROM settings WHERE key IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(keys)).all<{ key: string }>();
+  return new Set(rows.results.map(row => row.key));
 }
 
 export async function getSettings(db: D1Database): Promise<Settings> {
@@ -134,7 +157,7 @@ export async function getSettings(db: D1Database): Promise<Settings> {
     author_name: authorName, author_bio: authorBio,
     launch_date: new Date().toISOString(), github_url: authorGithub, contact_url: '',
   };
-  const rows = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>();
+  const rows = await db.prepare(`SELECT key, value FROM settings WHERE key NOT GLOB 'hot:*' AND key NOT GLOB 'ending:*'`).all<{ key: string; value: string }>();
   for (const row of rows.results) if (Object.hasOwn(defaults, row.key)) defaults[row.key as keyof Settings] = row.value;
   if (defaults.author_name === legacyAuthor.author_name) defaults.author_name = authorName;
   if (defaults.author_bio === legacyAuthor.author_bio) defaults.author_bio = authorBio;
