@@ -32,7 +32,7 @@
   .ending-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 10px; }
   .ending-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px; color: var(--ink); background: var(--surface); border: var(--card-border-width, 1px) solid var(--line); border-radius: var(--card-radius, 14px); font-size: 12px; font-weight: 650; box-shadow: var(--note-shadow, 2px 2px 0 var(--line)); transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .12s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease; overflow-wrap: anywhere; }
   @media (min-width: 901px) {
-    .ending-many { grid-template-columns: repeat(auto-fit, minmax(208px, 1fr)); }
+    .ending-many { grid-template-columns: repeat(auto-fit, minmax(max(158px, (100% - 40px) / 5), 1fr)); }
     .ending-many .ending-note { grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
     .ending-many .ending-note > :first-child { grid-row: span 2; }
     .ending-many .ending-count { justify-self: start; }
@@ -230,10 +230,18 @@
   }
   @media (max-width: 1100px) {
     .with-hot-offers { display: block; }
-    .hot-offers ul { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px; margin-inline: -4px; }
-    .hot-offers li { flex: 0 0 170px; }
+    .hot-offers { margin-top: 10px; display: flex; align-items: center; gap: 12px; }
+    .hot-offers h2 { flex: none; margin: 0; font-size: 12px; }
+    .hot-offers ul { min-width: 0; scrollbar-width: thin; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px; margin-inline: -4px; }
+    .hot-offers li { flex: 0 0 min(230px, 90%); }
+    .hot-offers li:only-child { flex-basis: 100%; }
+    .hot-offer-link > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    .feed-heading { margin: 10px 0; }
     .wall-main #post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ending-row:not(.ending-many) { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+  }
+  @media (min-width: 901px) and (max-width: 1200px) {
+    .wall-main #post-grid:not(.list-view) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 900px) {
     .ending-row, .ending-row:not(.ending-many) {
@@ -244,8 +252,10 @@
       padding: 4px;
       margin-inline: -4px;
       scroll-snap-type: x proximity;
+      scrollbar-width: thin;
     }
     .ending-note { scroll-snap-align: start; }
+    .ending-row:has(> :only-child) { grid-auto-columns: 100%; }
   }
   @media (max-width: 620px) {
     .wall-main #post-grid, .wall-main #post-grid.list-view { grid-template-columns: minmax(0, 1fr); }
