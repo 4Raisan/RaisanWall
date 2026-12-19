@@ -74,12 +74,34 @@ function savedView() {
   try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
 }
 
+// Size each track span from the card itself, including late cover and font changes.
+// Sparse auto-placement preserves reading order as the shortest column fills.
+const sizes = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    const card = entry.target as HTMLElement;
+    card.style.setProperty('--rows', String(Math.ceil((entry.borderBoxSize[0].blockSize + 16) / 4)));
+  }
+});
+function packGrid(grid: HTMLElement | null) {
+  sizes.disconnect();
+  if (!grid || grid.classList.contains('list-view')) return;
+  const cards = Array.from(grid.querySelectorAll<HTMLElement>('.wall-note'));
+  const heights = cards.map(card => card.offsetHeight);
+  cards.forEach((card, index) => {
+    card.style.setProperty('--rows', String(Math.ceil((heights[index] + 16) / 4)));
+    sizes.observe(card, { box: 'border-box' });
+  });
+  grid.classList.add('packed');
+}
+
 function applyView(view: string, animate = false) {
   const root = wall();
   const previous = animate && root && !motion.matches
     ? new Map(Array.from(root.querySelectorAll<HTMLElement>('[data-note-id]'), note => [note.dataset.noteId || '', note.getBoundingClientRect()]))
     : null;
-  document.querySelector('#post-grid')?.classList.toggle('list-view', view === 'list');
+  const grid = document.querySelector<HTMLElement>('#post-grid');
+  grid?.classList.toggle('list-view', view === 'list');
+  packGrid(grid);
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle('active', active);

@@ -57,6 +57,12 @@
   .sample-label { margin-left: auto; }
   .wall-main #post-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 14px; padding: 2px 3px 5px; }
   .wall-main #post-grid.list-view { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wall-main #post-grid.packed:not(.list-view) {
+    grid-auto-rows: 4px;
+    row-gap: 0;
+    align-items: start;
+  }
+  .packed:not(.list-view) .wall-note { grid-row-end: span var(--rows); }
   .wall-note {
     position: relative;
     display: flex;
@@ -161,7 +167,9 @@
   .note-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
   .note-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 3px; }
   .note-excerpt { color: var(--muted); font-size: 12px; line-height: 1.48; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  .note-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 0; min-height: 32px; margin-top: auto; }
+  .note-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 0; min-height: 28px; }
+  .note-badges:not(:has(*)) { display: none; }
+  .note-excerpt:has(+ .note-badges:not(:has(*))) { margin-bottom: 8px; }
   .note-badge { font-size: 10px; color: var(--accent-dark); background: var(--tint); padding: 2px 5px; border-radius: 4px; }
   .note-badge.deadline { background: var(--deadline-bg, var(--tint)); color: var(--deadline-ink, var(--accent-dark)); }
   .note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; border-top: 1px solid var(--line); padding-top: 6px; min-height: 25px; font-size: 10px; }
