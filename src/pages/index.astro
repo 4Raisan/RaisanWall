@@ -1,4 +1,5 @@
 ---
+import { topics } from '../lib/topics';
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import WallNote from '../components/WallNote.astro';
@@ -10,7 +11,8 @@ import '../styles/wall.css';
 
 const db = Astro.locals.env.DB;
 const params = Astro.url.searchParams;
-const category = categories.find(item => item === params.get('category')) ?? '';
+const topic = topics.find(item => item.id === params.get('topic'));
+const category = topic ? '' : categories.find(item => item === params.get('category')) ?? '';
 const q = (params.get('q') || '').replaceAll('\0', '').slice(0, 200);
 const tag = (params.get('tag') || '').replaceAll('\0', '').slice(0, 40);
 const sort = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
@@ -19,7 +21,7 @@ const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_00
 const now = new Date();
 const showRanking = category === 'Thoughts' && !q && !tag;
 const [result, settings, markedOffers, ranking, categoryCounts] = await Promise.all([
-  getPosts(db, { category, q, tag, sort, page, limit: 20 }),
+  getPosts(db, { topic: topic?.id, category, q, tag, sort, page, limit: 20 }),
   getSettings(db),
   getHotOffers(db, now),
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
@@ -27,12 +29,13 @@ const [result, settings, markedOffers, ranking, categoryCounts] = await Promise.
 ]);
 const hotOffers = settings.hot_count === 'all' ? markedOffers : markedOffers.slice(0, Number(settings.hot_count));
 const hotSlugs = new Set(hotOffers.map(offer => offer.slug));
-const filtered = Boolean(category || q || tag);
+const filtered = Boolean(topic || category || q || tag);
 const visibleCategories = publicCategories(categoryCounts, category);
 const ending = await getEndingOffers(db, now, settings.ending_count === '5' ? 5 : settings.ending_count === '4' ? 4 : 3);
-const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : category || 'Fresh on the wall';
+const title = q ? `Results for “${q}”` : tag ? `Posts tagged #${tag.toLowerCase()}` : topic?.label || category || 'Fresh on the wall';
 function wallLink(key: string, value: string) {
   const next = new URLSearchParams(params);
+  if (key === 'category') next.delete('topic');
   if (key !== 'page') next.delete('page');
   if (value) next.set(key, value);
   else next.delete(key);
@@ -51,11 +54,22 @@ function countdown(deadline: string | null) {
     <h1 class="sr-only">RaisanWall posts</h1>
     <div class="wall-toolbar">
       <nav class="category-nav" aria-label="Post categories">
-        <a data-wall-category href={wallLink('category', '')} aria-current={!category ? 'page' : undefined}><Icon name="grid" size={16}/>Everything</a>
+        <a data-wall-category href={wallLink('category', '')} aria-current={!category && !topic ? 'page' : undefined}><Icon name="grid" size={16}/>Everything</a>
         {visibleCategories.map(item => <a data-wall-category href={wallLink('category', item)} aria-current={category === item ? 'page' : undefined}><Icon name={categoryIcons[item]} size={16}/>{item}</a>)}
+        <form action="/" method="get" data-wall-topic>
+          {q && <input type="hidden" name="q" value={q}/>}
+          {tag && <input type="hidden" name="tag" value={tag}/>}
+          {sort === 'oldest' && <input type="hidden" name="sort" value={sort}/>}
+          <select name="topic" id="topic" aria-label="Browse by topic" class:list={{ selected: topic }}>
+            <option value="">All topics</option>
+            {topics.map(item => <option value={item.id} selected={topic?.id === item.id}>{item.label}</option>)}
+          </select>
+          <noscript><button type="submit">Browse</button></noscript>
+        </form>
       </nav>
       <div class="feed-controls">
         <form action="/" method="get" id="sort-form" data-wall-sort>
+          {topic && <input type="hidden" name="topic" value={topic.id}/>}
           {category && <input type="hidden" name="category" value={category}/>}
           {q && <input type="hidden" name="q" value={q}/>}
           {tag && <input type="hidden" name="tag" value={tag}/>}

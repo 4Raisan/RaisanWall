@@ -9,7 +9,9 @@
   .wall-toolbar .category-nav.is-gliding a[aria-current] { background: transparent; }
   .category-indicator { position: absolute; pointer-events: none; transform-origin: left top; border-radius: 6px; background: var(--tint); }
   .wall-toolbar .feed-controls { gap: 8px; }
-  .wall-toolbar #sort { max-width: none; padding: 6px 8px; font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  .wall-toolbar #topic { width: 115px; cursor: pointer; }
+  .wall-toolbar #topic.selected { width: auto; background: var(--tint); border-color: var(--accent); }
+  .wall-toolbar #topic, .wall-toolbar #sort { max-width: none; padding: 6px 8px; font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
   .view-toggle { display: flex; gap: 3px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
   .wall-toolbar .view-button { display: grid; place-items: center; width: 34px; height: 30px; }
   .wall-main button:active, .wall-main select:active { transform: scale(.96); }
