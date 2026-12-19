@@ -9,7 +9,7 @@ import { authorCredit, authorName } from '../lib/author';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
-const themes = ['Signal Yellow', 'Newsprint', 'Terminal', 'Signal'];
+const themes = ['Signal Yellow', 'White', 'Dark', 'Ocean', 'Newsprint', 'Terminal', 'Signal'];
 const socialImage = image || '/og.png';
 const socialUrl = new URL(socialImage, Astro.url.origin).href;
 ---
