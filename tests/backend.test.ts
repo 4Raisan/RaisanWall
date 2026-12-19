@@ -12,6 +12,7 @@ import { defaultCodingAgentRanking } from '../src/lib/ranking';
 import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
 import { GET as detailPost, PATCH as patchPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
+import { PUT as featurePost } from '../src/pages/api/posts/[id]/feature';
 import { POST as login } from '../src/pages/api/auth/login';
 import { POST as logout } from '../src/pages/api/auth/logout';
 import { GET as session } from '../src/pages/api/auth/session';
@@ -287,6 +288,43 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(ending.map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
     expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null });
     expect(Number((await getCategoryCounts(db, now)).find(row => row.category === 'Offers')?.count)).toBe(5);
+  });
+  it('keeps all marked posts across categories, fills by date and respects visibility', async () => {
+    const now = new Date('2026-12-15T00:00:00Z');
+    const post = { ...base, category: 'Thoughts', status: 'published', published_at: '2026-12-01' };
+    const ids = [];
+    for (let i = 0; i < 7; i++) {
+      const item = await createPost(db, validatePost({ ...post, slug: 'choice-' + i,
+        offer_end: i ? `2026-12-${23 - i}` : null }));
+      ids.push(item.id);
+      await setFeature(db, item.id, 'hot', true);
+    }
+    for (const change of [{ status: 'draft' }, { offer_start: '2027-01-01' }, { offer_end: '2026-12-14' }]) {
+      const item = await createPost(db, validatePost({ ...post, slug: crypto.randomUUID(), ...change }));
+      await setFeature(db, item.id, 'hot', true);
+      await setFeature(db, item.id, 'ending', true);
+    }
+    expect(await getHotOffers(db, now)).toHaveLength(7);
+    await setFeature(db, ids[0], 'ending', true);
+    expect((await getEndingOffers(db, now)).map(p => p.slug)).toEqual(['choice-0', 'choice-6', 'choice-5']);
+    expect(await getEndingOffers(db, now, 5)).toHaveLength(5);
+    for (const id of ids) await setFeature(db, id, 'ending', true);
+    expect(await getEndingOffers(db, now, 5)).toHaveLength(7);
+    await setFeature(db, ids[0], 'hot', false);
+    expect(await getFeatures(db, [ids[0]])).toEqual(new Set([`ending:${ids[0]}`]));
+    expect(await getHotOffers(db, now)).toHaveLength(6);
+  });
+  it('protects feature writes and restricts the deadline count', async () => {
+    const post = await createPost(db, validatePost(base));
+    const path = `/api/posts/${post.id}/feature`;
+    const write = (feature: string, headers = {}) => invoke(featurePost,
+      jsonRequest(path, { feature, enabled: true }, headers, 'PUT'), env, { id: post.id });
+    expect((await write('hot')).status).toBe(401);
+    expect((await write('invalid', bearer)).status).toBe(400);
+    expect((await write('hot', bearer)).status).toBe(200);
+    expect((await getSettings(db)).ending_count).toBe('3');
+    expect((await updateSettings(db, validateSettings({ ending_count: '5' }))).ending_count).toBe('5');
+    expect(() => validateSettings({ ending_count: '4' })).toThrow();
   });
   async function seed() {
     const published = await createPost(db, validatePost({ ...base, slug: 'published', category: 'Apps', tags: ['useful'], status: 'published', published_at: '2020-01-01' }));
@@ -750,7 +788,7 @@ it('lists the verified GitHub and LinkedIn profiles', () => {
 
 it('robots.txt allows the public wall and points at the live sitemap', () => {
   const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
-  expect(robots).toBe('User-agent: *\nAllow: /\n\nDisallow: /studio\nDisallow: /api/\n\nSitemap: https://raisanwall.raisan.workers.dev/sitemap.xml\n');
+  expect(robots.replaceAll('\r\n', '\n')).toBe('User-agent: *\nAllow: /\n\nDisallow: /studio\nDisallow: /api/\n\nSitemap: https://raisanwall.raisan.workers.dev/sitemap.xml\n');
 });
 
 it('public pages ask crawlers to index and link the sitemap', () => {
