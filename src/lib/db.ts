@@ -7,7 +7,7 @@ import { mediaWritable, referencedMedia } from './offer-lifecycle';
 interface PostRow extends Omit<Post, 'tags' | 'pinned'> { tags: string; pinned: number }
 function toPost(row: PostRow): Post { return { ...row, tags: JSON.parse(row.tags), pinned: row.pinned === 1 }; }
 const visible = "status IN ('published', 'scheduled') AND published_at IS NOT NULL AND julianday(published_at) <= julianday(?)";
-const activeOffers = `category = 'Offers' AND ${visible}
+const activeOffers = `${visible}
   AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
   AND (offer_end IS NULL OR julianday(offer_end) > julianday(?))`;
 
@@ -42,16 +42,19 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
   return row ? toPost(row) : null;
 }
 
-export async function getEndingOffers(db: D1Database, excluded: string[], now = new Date()) {
+export async function getEndingOffers(db: D1Database, now = new Date(), slots: 3 | 5 = 3) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
-    SELECT slug, title, offer_end, cover_image, category FROM posts
-    WHERE ${activeOffers}
-      AND offer_end IS NOT NULL
-      AND id NOT IN (SELECT value FROM json_each(?))
-    ORDER BY julianday(offer_end), id
-    LIMIT 3
-  `).bind(timestamp, timestamp, timestamp, JSON.stringify(excluded)).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
+    WITH candidates AS (
+      SELECT id, slug, title, offer_end, cover_image, category,
+        EXISTS(SELECT 1 FROM settings WHERE key = 'ending:' || posts.id) AS marked
+      FROM posts WHERE ${activeOffers}
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (ORDER BY marked DESC, offer_end IS NULL, julianday(offer_end), id) AS position
+      FROM candidates WHERE marked OR offer_end IS NOT NULL
+    )
+    SELECT * FROM ranked WHERE marked OR position <= ? ORDER BY position
+  `).bind(timestamp, timestamp, timestamp, slots).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
   return results;
 }
 
@@ -60,8 +63,8 @@ export async function getHotOffers(db: D1Database, now = new Date()) {
   const { results } = await db.prepare(`
     SELECT slug, title, cover_image, category, pinned FROM posts
     WHERE ${activeOffers}
+      AND EXISTS(SELECT 1 FROM settings WHERE key = 'hot:' || posts.id)
     ORDER BY pinned DESC, julianday(published_at) DESC, id DESC
-    LIMIT 5
   `).bind(timestamp, timestamp, timestamp).all<Pick<Post, 'slug' | 'title' | 'cover_image' | 'category'> & { pinned: number }>();
   return results;
 }

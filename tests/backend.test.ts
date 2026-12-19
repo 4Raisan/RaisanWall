@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import type { Env, Post } from '../src/lib/types';
 import { constantTimeEqual, createSession, hashedClientKey, isAuthenticated, requireAuth, SESSION_COOKIE, SESSION_SECONDS, sessionCookie, verifySession } from '../src/lib/auth';
 import { deriveExcerpt, renderContent } from '../src/lib/content';
-import { clearLoginAttempts, createPost, getCategoryCounts, getCodingAgentRanking, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost, updateSettings } from '../src/lib/db';
+import { clearLoginAttempts, setFeature, getFeatures, createPost, getCategoryCounts, getCodingAgentRanking, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost, updateSettings } from '../src/lib/db';
 import { defaultCodingAgentRanking } from '../src/lib/ranking';
 import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
@@ -272,7 +272,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
   let env: Env;
   beforeEach(() => { ({ db, sqlite } = memoryD1()); env = environment({ DB: db }); });
   afterEach(() => { sqlite.close(); vi.useRealTimers(); vi.restoreAllMocks(); });
-  it('ranks pinned active offers separately from offers with the nearest deadlines', async () => {
+  it('keeps Hot selections independent of pins and orders active deadlines', async () => {
     const offer = { ...base, category: 'Offers', status: 'published', published_at: '2026-12-01' };
     await createPost(db, validatePost({ ...offer, slug: 'featured-open-ended', pinned: true }));
     await createPost(db, validatePost({ ...offer, slug: 'ends-later', published_at: '2026-12-10', offer_end: '2026-12-28' }));
@@ -280,11 +280,12 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     await createPost(db, validatePost({ ...offer, slug: 'expired', pinned: true, offer_end: '2026-12-14' }));
     await createPost(db, validatePost({ ...offer, slug: 'upcoming', pinned: true, offer_start: '2026-12-16' }));
     const now = new Date('2026-12-15T00:00:00Z');
-    expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['featured-open-ended', 'ends-later', 'ends-soon']);
-    const ending = await getEndingOffers(db, [], now);
+    expect(await getHotOffers(db, now)).toEqual([]);
+    await setFeature(db, soon.id, 'hot', true);
+    expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['ends-soon']);
+    const ending = await getEndingOffers(db, now);
     expect(ending.map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
     expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null });
-    expect((await getEndingOffers(db, [soon.id], now)).map(post => post.slug)).toEqual(['ends-later']);
     expect(Number((await getCategoryCounts(db, now)).find(row => row.category === 'Offers')?.count)).toBe(5);
   });
   async function seed() {
