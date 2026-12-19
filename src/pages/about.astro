@@ -10,7 +10,7 @@ function linkHost(href: string) {
   catch { return ''; }
 }
 ---
-<Layout title={`Behind the wall — ${settings.site_name}`} description={`${settings.site_name} is a personal wall curated by ${authorCredit}.`}>
+<Layout defaultTheme={settings.default_theme} title={`Behind the wall — ${settings.site_name}`} description={`${settings.site_name} is a personal wall curated by ${authorCredit}.`}>
   <main id="main" class="about-page article-shell">
     <a class="back-link" href="/"><Icon name="back" size={16}/>Back to the wall</a>
     <div class="eyebrow">A SMALL INTRODUCTION</div><h1>A personal corner.<br/><span>A curious mind.</span></h1>

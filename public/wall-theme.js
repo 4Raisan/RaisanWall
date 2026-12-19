@@ -3,14 +3,14 @@
   const root = document.documentElement;
   const themeColors = {
     'signal-yellow': '#f8e56b',
-    newsprint: '#f3ecdf',
+    orchid: '#e6dcff',
     terminal: '#07110c',
-    signal: '#410e1e',
+    ember: '#191410',
     white: '#ffffff',
     dark: '#09090b',
     ocean: '#c7eaff',
   };
-  let selected = 'signal-yellow';
+  let selected = root.dataset.theme || 'ocean';
   try {
     const saved = localStorage.getItem(key);
     if (Object.hasOwn(themeColors, saved)) selected = saved;

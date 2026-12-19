@@ -1,3 +1,5 @@
+import { topics } from './topics';
+import { THEMES } from './types';
 import { deriveExcerpt } from './content';
 import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
 import { CATEGORIES, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedPost } from './types';
@@ -150,7 +152,9 @@ export function validateSettings(input: unknown): Partial<Settings> {
   for (const key of ['github_url', 'contact_url'] as const) {
     if (data[key] !== undefined) result[key] = validateUrl(data[key], key) ?? '';
   }
-  if (data.ending_count !== undefined) result.ending_count = choice(data.ending_count, 'ending_count', ['3', '5']);
+  if (data.default_theme !== undefined) result.default_theme = choice(data.default_theme, 'default_theme', THEMES);
+  if (data.hot_count !== undefined) result.hot_count = choice(data.hot_count, 'hot_count', ['5', '7', '10', '15', 'all']);
+  if (data.ending_count !== undefined) result.ending_count = choice(data.ending_count, 'ending_count', ['3', '4', '5']);
   if (data.launch_date !== undefined) {
     const date = validateDate(data.launch_date, 'launch_date');
     if (!date) throw new HttpError('launch_date is required.');
@@ -162,12 +166,13 @@ export function validateSettings(input: unknown): Partial<Settings> {
 
 export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, 'status'>> & { status?: string } {
   const category = query.category ? choice(query.category, 'category', CATEGORIES) : '';
-  const status = query.status ? choice(query.status, 'status', STATUSES) : undefined;
+  const status = query.studio && query.status === 'working' ? 'working' : query.status ? choice(query.status, 'status', STATUSES) : undefined;
   const page = query.page ?? 1;
   const requestedLimit = query.limit ?? 12;
   if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) throw new HttpError('Invalid page.');
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) throw new HttpError('Invalid limit.');
   return {
+    topic: query.topic ? choice(query.topic, 'topic', topics.map(topic => topic.id)) : '',
     category, status, page, limit: Math.min(requestedLimit, 30), studio: query.studio === true,
     q: text(query.q ?? '', 'q', 200), tag: text(query.tag ?? '', 'tag', 40),
     sort: choice(query.sort || 'newest', 'sort', ['newest', 'oldest']),
@@ -177,7 +182,7 @@ export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, '
 export function queryFromUrl(url: URL, studio: boolean): PostQuery {
   const p = url.searchParams;
   return {
-    category: p.get('category') || undefined, q: p.get('q') || undefined,
+    topic: p.get('topic') || undefined, category: p.get('category') || undefined, q: p.get('q') || undefined,
     tag: p.get('tag') || undefined, sort: p.get('sort') || undefined,
     page: p.has('page') ? Number(p.get('page')) : undefined,
     limit: p.has('limit') ? Number(p.get('limit')) : undefined,

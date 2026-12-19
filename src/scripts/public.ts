@@ -145,7 +145,7 @@ function glide(root: HTMLElement, previous: Map<string, DOMRect>, activeBefore?:
 }
 
 let pending: AbortController | undefined;
-type WallFocus = 'category' | 'sort' | 'feed';
+type WallFocus = 'topic' | 'category' | 'sort' | 'feed';
 
 async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
   const current = wall();
@@ -174,7 +174,7 @@ async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
     if (!push) window.scrollTo({ top: history.state?.wallY ?? 0, behavior: 'instant' });
     else if (focus === 'feed') window.scrollTo({ top: 0, behavior: 'instant' });
     glide(next, previous, activeBefore);
-    const focusTarget = focus === 'category' ? '[aria-current=page]' : focus === 'sort' ? '#sort' : '#feed-title';
+    const focusTarget = focus === 'topic' ? '#topic' : focus === 'category' ? '[aria-current=page]' : focus === 'sort' ? '#sort' : '#feed-title';
     if (push) next.querySelector<HTMLElement>(focusTarget)?.focus({ preventScroll: true });
   } catch {
     if (!request.signal.aborted) {
@@ -214,22 +214,23 @@ if (wall()) {
   });
 
   document.addEventListener('change', event => {
-    if (event.target instanceof HTMLSelectElement && event.target.id === 'sort') event.target.form?.requestSubmit();
+    if (event.target instanceof HTMLSelectElement && ['sort', 'topic'].includes(event.target.id)) event.target.form?.requestSubmit();
   });
   document.addEventListener('submit', event => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.matches('[data-wall-sort], #search-dialog form')) return;
+    if (!(form instanceof HTMLFormElement) || !form.matches('[data-wall-sort], [data-wall-topic], #search-dialog form')) return;
     event.preventDefault();
     const url = new URL('/', location.origin);
     const isSort = form.hasAttribute('data-wall-sort');
-    if (!isSort) url.search = location.search;
+    const isTopic = form.hasAttribute('data-wall-topic');
+    if (!isSort && !isTopic) url.search = location.search;
     for (const [name, value] of new FormData(form)) {
       if (typeof value === 'string' && value.trim()) url.searchParams.set(name, value.trim());
       else url.searchParams.delete(name);
     }
     url.searchParams.delete('page');
-    if (!isSort) document.querySelector<HTMLDialogElement>('#search-dialog')?.close();
-    if (url.href !== location.href) void loadWall(url, true, isSort ? 'sort' : 'feed');
+    if (!isSort && !isTopic) document.querySelector<HTMLDialogElement>('#search-dialog')?.close();
+    if (url.href !== location.href) void loadWall(url, true, isTopic ? 'topic' : isSort ? 'sort' : 'feed');
   });
   window.addEventListener('popstate', () => { if (location.pathname === '/') void loadWall(new URL(location.href), false); });
   window.addEventListener('pageshow', () => {

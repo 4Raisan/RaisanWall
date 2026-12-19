@@ -67,21 +67,21 @@ describe('cover treatment', () => {
 });
 
 describe('public wall defaults', () => {
-  it('opens on Signal Yellow, shares a fallback image, and does not offer Studio from an empty wall', () => {
+  it('opens on Ocean, shares a fallback image, and does not offer Studio from an empty wall', () => {
     const layout = readFileSync(new URL('../src/layouts/Layout.astro', import.meta.url), 'utf8');
     const theme = readFileSync(new URL('../public/wall-theme.js', import.meta.url), 'utf8');
     const index = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
     const wall = readFileSync(new URL('../src/styles/wall.css', import.meta.url), 'utf8');
     const themes = readFileSync(new URL('../src/styles/themes.css', import.meta.url), 'utf8');
-    expect(layout).toContain("data-theme={studio ? undefined : 'signal-yellow'}");
+    expect(layout).toContain("defaultTheme = 'ocean'");
     expect(layout).toContain("'/og.png'");
     expect(layout).toContain('property="og:image"');
-    expect(theme).toContain("let selected = 'signal-yellow'");
+    expect(theme).toContain("root.dataset.theme || 'ocean'");
     expect(index).not.toContain('Open Studio');
     expect(wall).not.toContain('text-transform: uppercase');
     expect(wall).not.toContain('legacy-mark');
     expect(themes).not.toContain('#f8e4e1');
-    expect(themes).toContain('[data-theme="signal"]');
+    expect(themes).toContain('[data-theme="ember"]');
   });
   it('keeps every card banner visual and the title in the body', () => {
     const note = readFileSync(new URL('../src/components/WallNote.astro', import.meta.url), 'utf8');

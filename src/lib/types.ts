@@ -39,6 +39,7 @@ export type PostInput = Pick<Post, 'title' | 'body'> &
   Partial<Omit<Post, 'id' | 'title' | 'body' | 'created_at' | 'updated_at'>>;
 export type ValidatedPost = Omit<Post, 'id' | 'created_at' | 'updated_at'>;
 export interface PostQuery {
+  topic?: string;
   category?: string;
   q?: string;
   tag?: string;
@@ -54,7 +55,12 @@ export interface PostsResult {
   page: number;
   pages: number;
 }
+export const THEMES = ['signal-yellow', 'white', 'dark', 'ocean', 'orchid', 'terminal', 'ember'] as const;
+export const themeLabel = (key: string) => key.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
+
 export interface Settings {
+  default_theme: string;
+  hot_count: string;
   ending_count: string;
   site_name: string;
   tagline: string;

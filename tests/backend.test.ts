@@ -340,7 +340,47 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect((await write('hot', bearer)).status).toBe(200);
     expect((await getSettings(db)).ending_count).toBe('3');
     expect((await updateSettings(db, validateSettings({ ending_count: '5' }))).ending_count).toBe('5');
-    expect(() => validateSettings({ ending_count: '4' })).toThrow();
+    expect(() => validateSettings({ ending_count: '6' })).toThrow();
+  });
+  it('filters working posts before counting pages and keeps the all-posts API intact', async () => {
+    for (const status of ['draft', 'published', 'scheduled', 'archived']) {
+      await createPost(db, validatePost({ ...base, slug: status, status,
+        published_at: status === 'scheduled' ? '2099-01-01' : null }));
+    }
+    const page = await getPosts(db, { studio: true, status: 'working', limit: 2 });
+    expect(page).toMatchObject({ total: 3, pages: 2 });
+    expect(page.posts.every(p => p.status !== 'archived')).toBe(true);
+    expect((await getPosts(db, { studio: true })).total).toBe(4);
+    expect((await getPosts(db)).total).toBe(1);
+  });
+  it('matches multiple topics without exposing drafts or rewriting primary categories', async () => {
+    const offer = { ...base, title: 'Student VPN trial', category: 'Offers', tags: ['open-source'] };
+    await createPost(db, validatePost({ ...offer, slug: 'draft' }));
+    await createPost(db, validatePost({ ...offer, slug: 'live', status: 'published' }));
+    for (const topic of ['students', 'vpn', 'trials', 'open-source']) {
+      const result = await getPosts(db, { topic });
+      expect(result.posts.map(post => post.slug)).toEqual(['live']);
+      expect(result.posts[0].category).toBe('Offers');
+    }
+    expect((await getPosts(db, { topic: 'vps' })).total).toBe(0);
+    expect(() => validateQuery({ topic: 'unknown' })).toThrow();
+  });
+  it('rejects stale row deletion without losing feature selections', async () => {
+    const post = await createPost(db, validatePost(base));
+    await setFeature(db, post.id, 'hot', true);
+    const remove = (version: string) => invoke(deletePost, new Request(`https://example.com/api/posts/${post.id}`,
+      { method: 'DELETE', headers: { ...bearer, 'If-Match': `"${version}"` } }), env, { id: post.id });
+    expect((await remove('stale')).status).toBe(409);
+    expect((await getFeatures(db, [post.id])).size).toBe(1);
+    expect((await remove(post.updated_at)).status).toBe(200);
+    expect((await getFeatures(db, [post.id])).size).toBe(0);
+  });
+  it('defaults to Ocean and accepts only the advertised wall options', async () => {
+    expect(await getSettings(db)).toMatchObject({ default_theme: 'ocean', hot_count: 'all' });
+    const options = { default_theme: 'orchid', hot_count: '7', ending_count: '4' };
+    expect(await updateSettings(db, validateSettings(options))).toMatchObject(options);
+    expect(() => validateSettings({ default_theme: 'newsprint' })).toThrow();
+    expect(() => validateSettings({ hot_count: '6' })).toThrow();
   });
   async function seed() {
     const published = await createPost(db, validatePost({ ...base, slug: 'published', category: 'Apps', tags: ['useful'], status: 'published', published_at: '2020-01-01' }));

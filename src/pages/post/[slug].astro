@@ -15,7 +15,7 @@ const excerpt = cardExcerpt(post.excerpt) || cardExcerpt(deriveExcerpt(post.body
 const state = offerState(post.offer_start, post.offer_end);
 const readingTime = Math.max(1, Math.ceil(post.body.split(/\s+/).length / 220));
 ---
-<Layout title={`${post.title} — ${settings.site_name}`} description={excerpt || post.excerpt} image={post.cover_image}>
+<Layout defaultTheme={settings.default_theme} title={`${post.title} — ${settings.site_name}`} description={excerpt || post.excerpt} image={post.cover_image}>
   <main id="main" class="article-shell">
     <a href="/" class="back-link"><Icon name="back" size={16}/>Back to the wall</a>
     <article>

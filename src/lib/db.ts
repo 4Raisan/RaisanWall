@@ -1,3 +1,4 @@
+import { topics } from './topics';
 import { authorBio, authorGithub, authorName, defaultTagline, legacyAuthor } from './author';
 import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
 import { CATEGORIES, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
@@ -16,8 +17,15 @@ export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<P
   const clauses: string[] = [];
   const bindings: (string | number)[] = [];
   if (!options.studio) { clauses.push(visible); bindings.push(new Date().toISOString()); }
+  else if (options.status === 'working') clauses.push("status <> 'archived'");
   else if (options.status) { clauses.push('status = ?'); bindings.push(options.status); }
   if (options.category) { clauses.push('category = ?'); bindings.push(options.category); }
+  const topic = topics.find(item => item.id === options.topic);
+  if (topic) {
+    clauses.push(`EXISTS (SELECT 1 FROM json_each(?) AS term
+      WHERE instr(replace(lower(posts.title || ' ' || posts.tags || ' ' || posts.category), '-', ' '), term.value) > 0)`);
+    bindings.push(JSON.stringify([topic.id.replaceAll('-', ' '), ...topic.terms]));
+  }
   if (options.tag) { clauses.push('EXISTS (SELECT 1 FROM json_each(posts.tags) WHERE json_each.value = ?)'); bindings.push(options.tag); }
   if (options.q) {
     const term = `%${options.q.replace(/[\\%_]/g, '\\$&')}%`;
@@ -42,7 +50,7 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
   return row ? toPost(row) : null;
 }
 
-export async function getEndingOffers(db: D1Database, now = new Date(), slots: 3 | 5 = 3) {
+export async function getEndingOffers(db: D1Database, now = new Date(), slots: 3 | 4 | 5 = 3) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
     WITH candidates AS (
@@ -125,11 +133,12 @@ export async function updatePost(db: D1Database, existing: Post, data: Validated
   } catch (error) { return databaseError(error); }
 }
 
-export async function deletePost(db: D1Database, id: string): Promise<void> {
+export async function deletePost(db: D1Database, id: string, version?: string): Promise<void> {
   const [result] = await db.batch([
-    db.prepare('DELETE FROM posts WHERE id = ?').bind(id),
-    db.prepare('DELETE FROM settings WHERE key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
+    db.prepare('DELETE FROM posts WHERE id = ? AND (? IS NULL OR updated_at = ?)').bind(id, version ?? null, version ?? null),
+    db.prepare('DELETE FROM settings WHERE changes() > 0 AND key IN (?, ?)').bind(`hot:${id}`, `ending:${id}`),
   ]);
+  if (!result.meta.changes && version) throw new HttpError('Post changed or was removed. Reload and try again.', 409);
   if (!result.meta.changes) throw new HttpError('Post not found.', 404);
 }
 
@@ -155,7 +164,7 @@ export async function getFeatures(db: D1Database, ids: string[]) {
 
 export async function getSettings(db: D1Database): Promise<Settings> {
   const defaults: Settings = {
-    ending_count: '3', site_name: 'RaisanWall', tagline: defaultTagline,
+    default_theme: 'ocean', hot_count: 'all', ending_count: '3', site_name: 'RaisanWall', tagline: defaultTagline,
     description: 'Discover useful apps, AI experiments, games, good deals, and thoughts worth sharing.',
     author_name: authorName, author_bio: authorBio,
     launch_date: new Date().toISOString(), github_url: authorGithub, contact_url: '',
@@ -210,7 +219,7 @@ export async function saveCodingAgentRanking(db: D1Database, draft: RankingWrite
 }
 
 export async function updateSettings(db: D1Database, data: Partial<Settings>): Promise<Settings> {
-  const allowed = ['ending_count', 'site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
+  const allowed = ['default_theme', 'hot_count', 'ending_count', 'site_name', 'tagline', 'description', 'author_name', 'author_bio', 'launch_date', 'github_url', 'contact_url'];
   const statements = Object.entries(data).filter(([key]) => allowed.includes(key)).map(([key, value]) =>
     db.prepare('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value));
   if (statements.length) await db.batch(statements);
