@@ -1,4 +1,6 @@
 ---
+import { defaultTagline } from '../lib/author';
+import { wallPath, WALL_PAGE_SIZE } from '../lib/seo';
 import { ENDING_COUNTS } from '../lib/types';
 import { supportedTopics, topics } from '../lib/topics';
 import Layout from '../layouts/Layout.astro';
@@ -22,7 +24,7 @@ const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 1_000_00
 const now = new Date();
 const showRanking = category === 'Thoughts' && !q && !tag;
 const [result, settings, markedOffers, ranking, categoryCounts] = await Promise.all([
-  getPosts(db, { topic: topic?.id, category, q, tag, sort, page, limit: 28 }),
+  getPosts(db, { topic: topic?.id, category, q, tag, sort, page, limit: WALL_PAGE_SIZE }),
   getSettings(db),
   getHotOffers(db, now),
   showRanking ? getCodingAgentRanking(db) : Promise.resolve(null),
@@ -44,15 +46,26 @@ function wallLink(key: string, value: string) {
 }
 const pageTarget = wallPageTarget(page, result.pages);
 if (pageTarget) return Astro.redirect(wallLink('page', pageTarget === 1 ? '' : String(pageTarget)));
+const canonicalPath = wallPath(page, category, topic?.id);
+const noindex = Boolean(q || tag || sort === 'oldest' || (filtered && !result.total)
+  || (topic && !topics.some(item => item.id === topic.id)));
+const pageLabel = page > 1 ? ` · Page ${page}` : '';
+const tagline = settings.tagline === defaultTagline ? 'AI tools, developer offers & tech notes' : settings.tagline;
+const pageTitle = filtered ? `${title}${pageLabel} — ${settings.site_name}`
+  : `${settings.site_name} — ${tagline}${pageLabel}`;
+const description = filtered
+  ? `Browse ${title} on ${settings.site_name}${pageLabel}. ${result.posts.slice(0, 2).map(post => post.title).join(' · ')}`.slice(0, 180)
+  : settings.description;
+const schema = canonicalPath === '/' ? { '@type': 'WebSite', name: settings.site_name, url: Astro.url.origin + '/' } : undefined;
 function countdown(deadline: string | null) {
   if (!deadline) return 'Ending soon';
   const days = Math.ceil((Date.parse(deadline || '') - now.getTime()) / 86_400_000);
   return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
 }
 ---
-<Layout defaultTheme={settings.default_theme} title={`${settings.site_name} — ${settings.tagline}`} description={settings.description}>
+<Layout defaultTheme={settings.default_theme} title={pageTitle} description={description} {canonicalPath} {noindex} {schema}>
   <main id="main" class="wall-main" data-wall>
-    <h1 class="sr-only">RaisanWall posts</h1>
+    <h1 class="sr-only">{pageTitle}</h1>
     <div class="wall-toolbar">
       <nav class="category-nav" aria-label="Post categories">
         <a data-wall-category href={wallLink('category', '')} aria-current={!category && !topic ? 'page' : undefined}><Icon name="grid" size={16}/>Everything</a>
@@ -130,5 +143,8 @@ function countdown(deadline: string | null) {
         </nav>}
       </section>
     </div>
+    <nav class="wall-topics" aria-label="Browse topics">
+      {topics.map(item => <a data-wall-link href={wallPath(1, '', item.id)}>{item.label}</a>)}
+    </nav>
   </main>
 </Layout>

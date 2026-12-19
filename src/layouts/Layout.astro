@@ -6,9 +6,20 @@ import '../styles/global.css';
 import '../styles/themes.css';
 import Icon from '../components/Icon.astro';
 import { authorCredit, authorName } from '../lib/author';
-interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; defaultTheme?: string; }
+import { jsonLd } from '../lib/seo';
+interface Props {
+  canonicalPath?: string;
+  noindex?: boolean;
+  schema?: object;
+  title?: string;
+  description?: string;
+  image?: string | null;
+  studio?: boolean;
+  defaultTheme?: string;
+}
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false, defaultTheme = 'ocean' } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
+const { canonicalPath = Astro.url.pathname, noindex = false, schema } = Astro.props;
+const canonical = new URL(canonicalPath, Astro.url.origin).href;
 import { THEMES, themeLabel } from '../lib/types';
 const socialImage = image || '/og.png';
 const socialUrl = new URL(socialImage, Astro.url.origin).href;
@@ -21,14 +32,15 @@ const socialUrl = new URL(socialImage, Astro.url.origin).href;
     <meta name="theme-color" content="#c7eaff" />
     <meta name="description" content={description} />
     <meta name="author" content={authorName} />
-    {studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
+    <meta name="robots" content={studio ? 'noindex, nofollow' : noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="canonical" href={canonical} />
+    {!studio && !noindex && <link rel="canonical" href={canonical} />}
+    {schema && !noindex && <script type="application/ld+json" is:inline set:html={jsonLd(schema)} />}
     {!studio && <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />}
     <link rel="alternate" type="application/rss+xml" title="RaisanWall RSS" href="/rss.xml" />
     <meta property="og:title" content={title} /><meta property="og:description" content={description} />
     <meta property="og:type" content={Astro.url.pathname.startsWith('/post/') ? 'article' : 'website'} />
-    <meta property="og:url" content={canonical} />
+    {!studio && !noindex && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={socialUrl} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />

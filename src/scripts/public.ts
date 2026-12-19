@@ -165,6 +165,11 @@ async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
       history.replaceState({ ...history.state, wallY: scrollY }, '');
       history.pushState({ wall: true }, '', url);
     }
+    // Keep the head consistent with server-rendered pages on back/forward and in-place navigation.
+    document.title = documentCopy.title;
+    const metadata = 'link[rel="canonical"], meta[name="robots"], meta[name="description"], meta[property^="og:"], meta[name^="twitter:"], script[type="application/ld+json"]';
+    document.head.querySelectorAll(metadata).forEach(node => node.remove());
+    documentCopy.head.querySelectorAll(metadata).forEach(node => document.head.appendChild(node));
     current.replaceWith(next);
     applyView(savedView());
     refreshCovers(next);

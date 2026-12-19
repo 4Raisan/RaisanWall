@@ -1,5 +1,7 @@
 @layer responsive {
   .wall-main { width: var(--wall-width); padding-block: 8px 20px; }
+  .wall-topics { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 20px; margin-top: 20px; font-size: 12px; color: var(--accent-dark); }
+  .wall-topics a:hover { text-decoration: underline; }
   .wall-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
   .wall-toolbar .category-nav { position: relative; flex-wrap: wrap; overflow: visible; margin: 0; padding: 4px; gap: 4px; }
   .wall-toolbar .category-nav a { position: relative; padding: 7px 10px; transition: transform .12s cubic-bezier(.2,.8,.2,1), background-color .12s ease, color .12s ease; }
