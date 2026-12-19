@@ -54,6 +54,9 @@ export interface PostsResult {
   page: number;
   pages: number;
 }
+export const THEMES = ['signal-yellow', 'white', 'dark', 'ocean', 'orchid', 'terminal', 'ember'] as const;
+export const themeLabel = (key: string) => key.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
+
 export interface Settings {
   ending_count: string;
   site_name: string;

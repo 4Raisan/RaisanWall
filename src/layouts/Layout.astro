@@ -9,16 +9,16 @@ import { authorCredit, authorName } from '../lib/author';
 interface Props { title?: string; description?: string; image?: string | null; studio?: boolean; }
 const { title = 'RaisanWall — A little curiosity. A lot worth sharing.', description = `A personal wall of AI discoveries, useful apps, games, good finds, and thoughts along the way. By ${authorCredit}.`, image, studio = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
-const themes = ['Signal Yellow', 'White', 'Dark', 'Ocean', 'Newsprint', 'Terminal', 'Signal'];
+import { THEMES, themeLabel } from '../lib/types';
 const socialImage = image || '/og.png';
 const socialUrl = new URL(socialImage, Astro.url.origin).href;
 ---
 <!doctype html>
-<html lang="en" data-theme={studio ? undefined : 'signal-yellow'}>
+<html lang="en" data-theme={studio ? undefined : 'ocean'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f8e56b" />
+    <meta name="theme-color" content="#c7eaff" />
     <meta name="description" content={description} />
     <meta name="author" content={authorName} />
     {studio ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow" />}
@@ -47,7 +47,7 @@ const socialUrl = new URL(socialImage, Astro.url.origin).href;
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
           {!studio && <div class="theme-swatches" role="group" aria-label="Color theme">
-            {themes.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme.toLowerCase().replaceAll(' ', '-')} title={theme} aria-label={`${theme} theme`} aria-pressed={theme === 'Signal Yellow'}></button>)}
+            {THEMES.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme} title={themeLabel(theme)} aria-label={`${themeLabel(theme)} theme`} aria-pressed={theme === 'ocean'}></button>)}
           </div>}
         </div>
       </div>
