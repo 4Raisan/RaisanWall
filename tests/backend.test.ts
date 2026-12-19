@@ -308,6 +308,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     await setFeature(db, ids[0], 'ending', true);
     expect((await getEndingOffers(db, now)).map(p => p.slug)).toEqual(['choice-0', 'choice-6', 'choice-5']);
     expect(await getEndingOffers(db, now, 5)).toHaveLength(5);
+    expect(await getEndingOffers(db, now, 7)).toHaveLength(7);
     for (const id of ids) await setFeature(db, id, 'ending', true);
     expect(await getEndingOffers(db, now, 5)).toHaveLength(7);
     await setFeature(db, ids[0], 'hot', false);
@@ -341,7 +342,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     const offer = { ...base, title: 'Student VPN trial', category: 'Offers', tags: ['open-source'] };
     await createPost(db, validatePost({ ...offer, slug: 'draft' }));
     await createPost(db, validatePost({ ...offer, slug: 'live', status: 'published' }));
-    for (const topic of ['students', 'vpn', 'trials', 'open-source']) {
+    for (const topic of ['students', 'vpn', 'trials', 'open-source', 'community']) {
       const result = await getPosts(db, { topic });
       expect(result.posts.map(post => post.slug)).toEqual(['live']);
       expect(result.posts[0].category).toBe('Offers');
@@ -351,6 +352,8 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
       await createPost(db, validatePost({ ...base, slug: 'cloud-' + i, title, status: 'published' }));
     }
     expect((await getPosts(db, { topic: 'vps' })).total).toBe(4);
+    await createPost(db, validatePost({ ...base, title: 'Free domain', slug: 'domain', status: 'published' }));
+    expect((await getPosts(db, { topic: 'cloud-domains' })).total).toBe(5);
     expect(() => validateQuery({ topic: 'unknown' })).toThrow();
   });
   it('rejects stale row deletion without losing feature selections', async () => {
@@ -365,7 +368,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
   });
   it('defaults to Ocean and accepts only the advertised wall options', async () => {
     expect(await getSettings(db)).toMatchObject({ default_theme: 'ocean', hot_count: 'all' });
-    const options = { default_theme: 'orchid', hot_count: '7', ending_count: '4' };
+    const options = { default_theme: 'orchid', hot_count: '7', ending_count: '7' };
     expect(await updateSettings(db, validateSettings(options))).toMatchObject(options);
     expect(() => validateSettings({ default_theme: 'newsprint' })).toThrow();
     expect(() => validateSettings({ hot_count: '6' })).toThrow();
