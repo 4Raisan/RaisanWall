@@ -1,4 +1,4 @@
-import { topics } from './topics';
+import { supportedTopics } from './topics';
 import { authorBio, authorGithub, authorName, defaultTagline, legacyAuthor } from './author';
 import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
 import { CATEGORIES, ENDING_COUNTS, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
@@ -20,7 +20,7 @@ export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<P
   else if (options.status === 'working') clauses.push("status <> 'archived'");
   else if (options.status) { clauses.push('status = ?'); bindings.push(options.status); }
   if (options.category) { clauses.push('category = ?'); bindings.push(options.category); }
-  const topic = topics.find(item => item.id === options.topic);
+  const topic = supportedTopics.find(item => item.id === options.topic);
   if (topic) {
     clauses.push(`EXISTS (SELECT 1 FROM json_each(?) AS term
       WHERE instr(replace(lower(posts.title || ' ' || posts.tags || ' ' || posts.category), '-', ' '), term.value) > 0)`);

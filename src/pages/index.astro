@@ -1,5 +1,6 @@
 ---
-import { topics } from '../lib/topics';
+import { ENDING_COUNTS } from '../lib/types';
+import { supportedTopics, topics } from '../lib/topics';
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import WallNote from '../components/WallNote.astro';
@@ -11,7 +12,7 @@ import '../styles/wall.css';
 
 const db = Astro.locals.env.DB;
 const params = Astro.url.searchParams;
-const topic = topics.find(item => item.id === params.get('topic'));
+const topic = supportedTopics.find(item => item.id === params.get('topic'));
 const category = topic ? '' : categories.find(item => item === params.get('category')) ?? '';
 const q = (params.get('q') || '').replaceAll('\0', '').slice(0, 200);
 const tag = (params.get('tag') || '').replaceAll('\0', '').slice(0, 40);
@@ -62,6 +63,7 @@ function countdown(deadline: string | null) {
           {sort === 'oldest' && <input type="hidden" name="sort" value={sort}/>}
           <select name="topic" id="topic" aria-label="Browse by topic" class:list={{ selected: topic }}>
             <option value="">All topics</option>
+            {topic && !topics.some(item => item.id === topic.id) && <option value={topic.id} selected hidden>{topic.label}</option>}
             {topics.map(item => <option value={item.id} selected={topic?.id === item.id}>{item.label}</option>)}
           </select>
           <noscript><button type="submit">Browse</button></noscript>

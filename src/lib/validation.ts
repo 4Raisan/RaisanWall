@@ -171,7 +171,7 @@ export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, '
   if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) throw new HttpError('Invalid page.');
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) throw new HttpError('Invalid limit.');
   return {
-    topic: query.topic ? choice(query.topic, 'topic', topics.map(topic => topic.id)) : '',
+    topic: query.topic ? choice(query.topic, 'topic', supportedTopics.map(topic => topic.id)) : '',
     category, status, page, limit: Math.min(requestedLimit, 30), studio: query.studio === true,
     q: text(query.q ?? '', 'q', 200), tag: text(query.tag ?? '', 'tag', 40),
     sort: choice(query.sort || 'newest', 'sort', ['newest', 'oldest']),
