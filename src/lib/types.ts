@@ -39,6 +39,7 @@ export type PostInput = Pick<Post, 'title' | 'body'> &
   Partial<Omit<Post, 'id' | 'title' | 'body' | 'created_at' | 'updated_at'>>;
 export type ValidatedPost = Omit<Post, 'id' | 'created_at' | 'updated_at'>;
 export interface PostQuery {
+  topic?: string;
   category?: string;
   q?: string;
   tag?: string;

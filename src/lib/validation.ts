@@ -1,3 +1,4 @@
+import { topics } from './topics';
 import { THEMES } from './types';
 import { deriveExcerpt } from './content';
 import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
@@ -171,6 +172,7 @@ export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, '
   if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) throw new HttpError('Invalid page.');
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) throw new HttpError('Invalid limit.');
   return {
+    topic: query.topic ? choice(query.topic, 'topic', topics.map(topic => topic.id)) : '',
     category, status, page, limit: Math.min(requestedLimit, 30), studio: query.studio === true,
     q: text(query.q ?? '', 'q', 200), tag: text(query.tag ?? '', 'tag', 40),
     sort: choice(query.sort || 'newest', 'sort', ['newest', 'oldest']),
@@ -180,7 +182,7 @@ export function validateQuery(query: PostQuery = {}): Required<Omit<PostQuery, '
 export function queryFromUrl(url: URL, studio: boolean): PostQuery {
   const p = url.searchParams;
   return {
-    category: p.get('category') || undefined, q: p.get('q') || undefined,
+    topic: p.get('topic') || undefined, category: p.get('category') || undefined, q: p.get('q') || undefined,
     tag: p.get('tag') || undefined, sort: p.get('sort') || undefined,
     page: p.has('page') ? Number(p.get('page')) : undefined,
     limit: p.has('limit') ? Number(p.get('limit')) : undefined,
