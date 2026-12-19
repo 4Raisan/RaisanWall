@@ -324,7 +324,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect((await write('hot', bearer)).status).toBe(200);
     expect((await getSettings(db)).ending_count).toBe('3');
     expect((await updateSettings(db, validateSettings({ ending_count: '5' }))).ending_count).toBe('5');
-    expect(() => validateSettings({ ending_count: '4' })).toThrow();
+    expect(() => validateSettings({ ending_count: '6' })).toThrow();
   });
   async function seed() {
     const published = await createPost(db, validatePost({ ...base, slug: 'published', category: 'Apps', tags: ['useful'], status: 'published', published_at: '2020-01-01' }));

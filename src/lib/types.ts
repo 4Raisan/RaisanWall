@@ -58,6 +58,8 @@ export const THEMES = ['signal-yellow', 'white', 'dark', 'ocean', 'orchid', 'ter
 export const themeLabel = (key: string) => key.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 
 export interface Settings {
+  default_theme: string;
+  hot_count: string;
   ending_count: string;
   site_name: string;
   tagline: string;
