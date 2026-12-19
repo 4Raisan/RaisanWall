@@ -1,7 +1,7 @@
 import { topics } from './topics';
 import { authorBio, authorGithub, authorName, defaultTagline, legacyAuthor } from './author';
 import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
-import { CATEGORIES, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
+import { CATEGORIES, ENDING_COUNTS, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
 import { HttpError, parseStoredRanking, validateQuery } from './validation';
 import { mediaWritable, referencedMedia } from './offer-lifecycle';
 
@@ -50,7 +50,7 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
   return row ? toPost(row) : null;
 }
 
-export async function getEndingOffers(db: D1Database, now = new Date(), slots: 3 | 4 | 5 = 3) {
+export async function getEndingOffers(db: D1Database, now = new Date(), slots: typeof ENDING_COUNTS[number] = 3) {
   const timestamp = now.toISOString();
   const { results } = await db.prepare(`
     WITH candidates AS (

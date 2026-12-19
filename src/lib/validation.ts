@@ -1,8 +1,7 @@
-import { topics } from './topics';
-import { THEMES } from './types';
+import { supportedTopics } from './topics';
 import { deriveExcerpt } from './content';
 import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
-import { CATEGORIES, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedPost } from './types';
+import { CATEGORIES, THEMES, ENDING_COUNTS, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedPost } from './types';
 
 export class HttpError extends Error {
   constructor(message: string, public status = 400) { super(message); this.name = 'HttpError'; }
@@ -154,7 +153,7 @@ export function validateSettings(input: unknown): Partial<Settings> {
   }
   if (data.default_theme !== undefined) result.default_theme = choice(data.default_theme, 'default_theme', THEMES);
   if (data.hot_count !== undefined) result.hot_count = choice(data.hot_count, 'hot_count', ['5', '7', '10', '15', 'all']);
-  if (data.ending_count !== undefined) result.ending_count = choice(data.ending_count, 'ending_count', ['3', '4', '5']);
+  if (data.ending_count !== undefined) result.ending_count = choice(data.ending_count, 'ending_count', ENDING_COUNTS.map(String));
   if (data.launch_date !== undefined) {
     const date = validateDate(data.launch_date, 'launch_date');
     if (!date) throw new HttpError('launch_date is required.');

@@ -55,6 +55,7 @@ export interface PostsResult {
   page: number;
   pages: number;
 }
+export const ENDING_COUNTS = [3, 4, 5, 7] as const;
 export const THEMES = ['signal-yellow', 'white', 'dark', 'ocean', 'orchid', 'terminal', 'ember'] as const;
 export const themeLabel = (key: string) => key.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 
