@@ -101,3 +101,16 @@ export interface RankingWrite {
   items: RankingItem[];
   expected_updated_at: string | null | undefined;
 }
+
+/** One offer Rashen has claimed. Public cards show only logo, title, and end date. */
+export interface ClaimedEntry {
+  id: string;
+  title: string;
+  ends_on: string;
+  logo: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ValidatedClaimed = Pick<ClaimedEntry, 'title' | 'ends_on' | 'logo'>;
+

@@ -1,6 +1,6 @@
 import { dateLabel } from '../lib/display';
 import { toast } from './public';
-import type { Post } from '../lib/types';
+import type { ClaimedEntry, Post } from '../lib/types';
 
 async function request<T = Record<string, unknown>>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...options, headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers } });
@@ -283,5 +283,80 @@ if (rankingForm && rankingList) {
     finally { button.disabled = false; refreshRanking(); }
   });
   refreshRanking();
+}
+const claimedForm = document.querySelector<HTMLFormElement>('#claimed-form');
+if (claimedForm) {
+  const form = claimedForm;
+  const claimedField = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const preview = document.querySelector<HTMLImageElement>('#claimed-logo-preview');
+  const cancel = document.querySelector<HTMLButtonElement>('#claimed-cancel');
+  const title = document.querySelector<HTMLElement>('#claimed-form-title');
+  function showClaimedLogo(url: string) {
+    if (!preview) return;
+    let allowed = false;
+    try { const parsed = new URL(url, location.origin); allowed = !!url && (parsed.protocol === 'https:' || parsed.origin === location.origin && /^\/(media|claimed)\//.test(parsed.pathname)); } catch { /* Keep the typed value for correction. */ }
+    preview.hidden = !allowed;
+    if (allowed) preview.src = url; else preview.removeAttribute('src');
+  }
+  function resetClaimedForm() {
+    form.reset();
+    claimedField('id').value = '';
+    claimedField('updated_at').value = '';
+    if (title) title.textContent = 'Add a claimed offer';
+    if (cancel) cancel.hidden = true;
+    showClaimedLogo('');
+    message('claimed-error');
+    message('claimed-upload-status');
+  }
+  claimedField('logo')?.addEventListener('change', () => showClaimedLogo(claimedField('logo').value));
+  cancel?.addEventListener('click', resetClaimedForm);
+  document.querySelectorAll<HTMLButtonElement>('[data-claimed-edit]').forEach(button => button.addEventListener('click', () => {
+    const row = button.closest<HTMLElement>('[data-claimed]');
+    if (!row) return;
+    claimedField('id').value = row.dataset.claimed || '';
+    claimedField('updated_at').value = row.dataset.version || '';
+    claimedField('title').value = row.dataset.title || '';
+    claimedField('ends_on').value = row.dataset.ends || '';
+    claimedField('logo').value = row.dataset.logo || '';
+    if (title) title.textContent = 'Edit claimed offer';
+    if (cancel) cancel.hidden = false;
+    showClaimedLogo(claimedField('logo').value);
+    claimedField('title').focus();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-claimed-remove]').forEach(button => button.addEventListener('click', async () => {
+    const row = button.closest<HTMLElement>('[data-claimed]');
+    if (!row || !confirm(`Remove “${row.dataset.title}” from Claimed?`)) return;
+    button.disabled = true;
+    try {
+      await request(`/api/claimed/${row.dataset.claimed}`, { method: 'DELETE', headers: { 'If-Match': `"${row.dataset.version}"` } });
+      sessionStorage.setItem('studio-notice', 'Claimed offer removed.');
+      location.reload();
+    } catch (error) { toast(errorText(error), 4000); button.disabled = false; }
+  }));
+  document.querySelector<HTMLInputElement>('#claimed-logo-upload')?.addEventListener('change', async event => {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0]; if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { message('claimed-upload-status', 'Choose an image smaller than 8 MB.'); input.value = ''; return; }
+    const data = new FormData(); data.append('file', file);
+    input.disabled = true; message('claimed-upload-status', 'Uploading your logo…');
+    try {
+      const result = await request<{ url: string }>('/api/media', { method: 'POST', body: data });
+      claimedField('logo').value = result.url; showClaimedLogo(result.url); message('claimed-upload-status', 'Logo uploaded. Save the claimed offer to use it.');
+    } catch (error) { message('claimed-upload-status', errorText(error)); }
+    finally { input.disabled = false; input.value = ''; }
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.getElementById('claimed-save') as HTMLButtonElement;
+    button.disabled = true; message('claimed-error');
+    const id = claimedField('id').value;
+    const data: Record<string, unknown> = { title: claimedField('title').value.trim(), ends_on: claimedField('ends_on').value, logo: claimedField('logo').value.trim() };
+    if (id) data.expected_updated_at = claimedField('updated_at').value;
+    try {
+      await request<{ claimed: ClaimedEntry }>(id ? `/api/claimed/${id}` : '/api/claimed', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) });
+      sessionStorage.setItem('studio-notice', id ? 'Claimed offer updated.' : 'Claimed offer added.');
+      location.reload();
+    } catch (error) { message('claimed-error', errorText(error)); button.disabled = false; }
+  });
 }
 try { const notice = sessionStorage.getItem('studio-notice'); if (notice) { toast(notice); sessionStorage.removeItem('studio-notice'); } } catch {}

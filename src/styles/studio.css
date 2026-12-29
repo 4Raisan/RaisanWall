@@ -49,6 +49,18 @@
   .ranking-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
   .ranking-item-actions .button { padding: 7px 10px; font-size: 11px; }
   #add-ranking-item { margin-bottom: 8px; }
+  .claimed-panel { max-width: 760px; }
+  .claimed-studio-list { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
+  .claimed-studio-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; background: white; border: 1px solid var(--line); border-radius: 10px; }
+  .claimed-studio-row img { width: 36px; height: 36px; object-fit: contain; border-radius: 6px; background: #f6f3fa; }
+  .claimed-studio-row strong { display: block; font-size: 13px; }
+  .claimed-studio-row span { display: block; margin-top: 3px; color: #776d83; font-size: 11px; }
+  .claimed-studio-actions { display: flex; gap: 8px; }
+  .claimed-panel form { margin-top: 8px; }
+  .claimed-panel .upload-zone { border: 1px dashed #d7cbe4; border-radius: 7px; padding: 18px 12px; align-items: center; justify-content: center; gap: 7px; text-align: center; color: #a18cb4; }
+  .claimed-panel #claimed-logo-preview { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; margin: -6px 0 16px; background: #f6f3fa; }
+  .claimed-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  @media (max-width: 580px) { .claimed-studio-row { grid-template-columns: 36px minmax(0, 1fr); } .claimed-studio-actions { grid-column: 1 / -1; } }
   @media (max-width: 640px) { .ranking-item-grid { grid-template-columns: minmax(0, 1fr); } .ranking-item-actions .button { flex: 1; } }
 }
 @layer responsive {

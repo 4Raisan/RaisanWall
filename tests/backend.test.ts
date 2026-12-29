@@ -7,9 +7,10 @@ import type { APIRoute } from 'astro';
 import type { Env, Post } from '../src/lib/types';
 import { constantTimeEqual, createSession, hashedClientKey, isAuthenticated, requireAuth, SESSION_COOKIE, SESSION_SECONDS, sessionCookie, verifySession } from '../src/lib/auth';
 import { deriveExcerpt, renderContent } from '../src/lib/content';
-import { clearLoginAttempts, setFeature, getFeatures, createPost, getCategoryCounts, getCodingAgentRanking, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost, updateSettings } from '../src/lib/db';
+import { claimedDateLabel, CLAIMED_SEED_ID } from '../src/lib/claimed';
+import { clearLoginAttempts, setFeature, getFeatures, createClaimed, createPost, deleteClaimed, getCategoryCounts, getClaimed, getCodingAgentRanking, getEndingOffers, getHotOffers, getPostById, getPostBySlug, getPosts, getSettings, getStats, recordVisit, reserveLoginAttempt, updatePost, updateSettings } from '../src/lib/db';
 import { defaultCodingAgentRanking } from '../src/lib/ranking';
-import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
+import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateClaimed, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
 import { GET as detailPost, PATCH as patchPost, PUT as putPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
 import { PUT as featurePost } from '../src/pages/api/posts/[id]/feature';
@@ -23,6 +24,8 @@ import { GET as rss, xmlEscape } from '../src/pages/rss.xml';
 import { GET as sitemap, sitemapXml } from '../src/pages/sitemap.xml';
 import { GET as getMedia, HEAD as headMedia } from '../src/pages/media/[...key]';
 import { GET as getRanking, PATCH as patchRanking, PUT as putRanking } from '../src/pages/api/rankings/coding-agents';
+import { GET as listClaimed, POST as postClaimed } from '../src/pages/api/claimed/index';
+import { GET as getClaimedRoute, PATCH as patchClaimed, DELETE as deleteClaimedRoute } from '../src/pages/api/claimed/[id]';
 
 const base = { title: 'Hello, World!', body: '# Hello\n\nA useful **post** & more.' };
 const environment = (overrides: Partial<Env> = {}): Env => ({
@@ -842,6 +845,73 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(xml).not.toContain('/studio');
     expect(xml).not.toContain('/api/');
     expect(sitemapXml('https://wall.test', ['/post/a&b'])).toContain('<loc>https://wall.test/post/a&amp;b</loc>');
+  });
+});
+
+describe('claimed offers', () => {
+  let db: D1Database;
+  let sqlite: DatabaseSync;
+  let env: Env;
+  beforeEach(() => {
+    ({ db, sqlite } = memoryD1());
+    env = environment({ DB: db });
+  });
+  afterEach(() => { sqlite.close(); vi.restoreAllMocks(); });
+
+  it('seeds PopVPN Premium once and does not restore it after deletion', async () => {
+    expect(await getClaimed(db)).toEqual([expect.objectContaining({
+      id: CLAIMED_SEED_ID, title: 'PopVPN Premium', ends_on: '2027-06-13', logo: '/claimed/popvpn.png',
+    })]);
+    expect(claimedDateLabel('2027-06-13')).toBe('13 June 2027');
+    await deleteClaimed(db, CLAIMED_SEED_ID);
+    sqlite.exec(readFileSync(new URL('../migrations/0004_claimed.sql', import.meta.url), 'utf8'));
+    expect(await getClaimed(db)).toEqual([]);
+    expect(sqlite.prepare("SELECT value FROM settings WHERE key = 'claimed_seed_popvpn'").get()).toEqual({ value: '1' });
+  });
+
+  it('validates claimed fields and keeps omitted values on update', () => {
+    expect(validateClaimed({ title: 'PopVPN Premium', ends_on: '2027-06-13', logo: '/claimed/popvpn.png' }))
+      .toEqual({ title: 'PopVPN Premium', ends_on: '2027-06-13', logo: '/claimed/popvpn.png' });
+    expect(() => validateClaimed({ title: 'Too long title that exceeds forty chars!!', ends_on: '2027-06-13', logo: '/claimed/popvpn.png' })).toThrow();
+    expect(() => validateClaimed({ title: 'Offer', ends_on: '13 June 2027', logo: '/claimed/popvpn.png' })).toThrow();
+    expect(() => validateClaimed({ title: 'Offer', ends_on: '2027-06-13', logo: 'javascript:alert(1)' })).toThrow();
+    expect(validateClaimed({ title: 'Renamed' }, { title: 'Old', ends_on: '2027-06-13', logo: '/claimed/popvpn.png' }).ends_on).toBe('2027-06-13');
+  });
+
+  it('lists, creates, edits and removes claimed entries through the authenticated API', async () => {
+    const listed = await invoke(listClaimed, req('/api/claimed'), env);
+    expect(listed.status).toBe(200);
+    expect((await listed.json() as { claimed: { title: string }[] }).claimed.map(entry => entry.title)).toEqual(['PopVPN Premium']);
+    expect((await invoke(postClaimed, jsonRequest('/api/claimed', { title: 'Nope', ends_on: '2027-01-01', logo: '/claimed/popvpn.png' }), env)).status).toBe(401);
+    const created = await invoke(postClaimed, jsonRequest('/api/claimed', { title: 'Studio offer', ends_on: '2028-01-02', logo: 'https://cdn.example/logo.png' }, bearer), env);
+    expect(created.status).toBe(201);
+    const entry = (await created.json() as { claimed: { id: string; updated_at: string } }).claimed;
+    const patched = await invoke(patchClaimed, jsonRequest(`/api/claimed/${entry.id}`, { title: 'Edited offer', expected_updated_at: entry.updated_at }, bearer, 'PATCH'), env, { id: entry.id });
+    expect(patched.status).toBe(200);
+    expect((await patched.json() as { claimed: { title: string; ends_on: string } }).claimed).toMatchObject({ title: 'Edited offer', ends_on: '2028-01-02' });
+    expect((await invoke(getClaimedRoute, req(`/api/claimed/${entry.id}`), env, { id: entry.id })).status).toBe(200);
+    expect((await invoke(deleteClaimedRoute, req(`/api/claimed/${entry.id}`, { method: 'DELETE', headers: bearer }), env, { id: entry.id })).status).toBe(200);
+    expect((await getClaimed(db)).map(item => item.title)).toEqual(['PopVPN Premium']);
+  });
+
+  it('keeps a claimed logo after the original offer is archived and cleaned up', async () => {
+    const key = '11111111-1111-4111-8111-111111111111.png';
+    const path = `/media/${key}`;
+    const remove = vi.fn(async () => {});
+    env.MEDIA = {
+      delete: remove,
+      get: async (requested: string) => requested === key ? { httpEtag: '"claimed"', size: 3, body: new Blob(['img']).stream() } : null,
+      head: async (requested: string) => requested === key ? { httpEtag: '"claimed"', size: 3 } : null,
+    } as unknown as R2Bucket;
+    await createClaimed(db, validateClaimed({ title: 'Kept logo', ends_on: '2027-06-13', logo: path }));
+    await createPost(db, validatePost({ ...base, slug: 'claimed-source', status: 'published', published_at: '2020-01-01', offer_end: '2026-10-25T12:00:00Z', cover_image: path }));
+    await archiveExpiredOffers(env, new Date('2026-10-28T12:00:00.000Z'));
+    expect(remove).not.toHaveBeenCalled();
+    expect((await invoke(getMedia, req(path), env, { key })).status).toBe(200);
+    const leftover = (await getClaimed(db)).find(entry => entry.title === 'Kept logo')!;
+    await deleteClaimed(db, leftover.id);
+    await archiveExpiredOffers(env, new Date('2026-10-28T12:00:00.000Z'));
+    expect(remove).toHaveBeenCalledExactlyOnceWith(key);
   });
 });
 

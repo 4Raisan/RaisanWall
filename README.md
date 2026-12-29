@@ -34,3 +34,5 @@ For an existing deployment, recover the `DB`, `MEDIA`, and `SESSION` values from
 2. In the Wrangler configuration, set the database name and ID for DB, the bucket name for MEDIA, and the namespace ID for SESSION.
 3. Configure ADMIN_PASSWORD, AGENT_TOKEN, and SESSION_SECRET as Worker secrets.
 4. Apply migrations with `npx wrangler d1 migrations apply DB --remote`, then run `npm run deploy`.
+
+Claimed offers live in their own table. After this feature ships, apply migration `0004_claimed.sql` on the remote database so the PopVPN Premium seed and later Studio edits persist. The GitHub deploy workflow does not apply D1 migrations.
