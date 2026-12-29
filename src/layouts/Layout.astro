@@ -25,7 +25,7 @@ const socialImage = image || '/og.png';
 const socialUrl = new URL(socialImage, Astro.url.origin).href;
 ---
 <!doctype html>
-<html lang="en" data-theme={studio ? undefined : defaultTheme}>
+<html lang="en" data-theme={defaultTheme}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -47,20 +47,20 @@ const socialUrl = new URL(socialImage, Astro.url.origin).href;
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialUrl} />
     <title>{title}</title>
-    {!studio && <script is:inline src="/wall-theme.js"></script>}
+    <script is:inline src="/wall-theme.js"></script>
   </head>
   <body class:list={{ 'studio-layout': studio }}>
     <a href="#main" class="skip-link">Skip to content</a>
-    <header class:list={['site-header', { 'public-header': !studio }]}>
+    <header class:list={['site-header', { 'public-header': !studio, 'studio-bar': studio }]}>
       <div class="header-inner">
         <a class="brand" href="/" aria-label="RaisanWall home"><span class="brand-mark"><span></span><span></span><span></span></span><span>Raisan<span class="brand-light">Wall</span><span class="brand-dot">.</span></span></a>
         <nav class="header-nav" aria-label="Main navigation"><a href="/" class:list={{ active: Astro.url.pathname === '/' }}>The wall</a><a href="/about" class:list={{ active: Astro.url.pathname === '/about' }}>About</a></nav>
         <div class="header-actions">
           <button class="search-trigger" data-open-search aria-label="Search the wall"><Icon name="search" size={17}/><span>Search anything</span><kbd>/</kbd></button>
           <a class="icon-button rss-header" href="/rss.xml" aria-label="Subscribe via RSS"><Icon name="rss" size={18}/></a>
-          {!studio && <div class="theme-swatches" role="group" aria-label="Color theme">
+          <div class="theme-swatches" role="group" aria-label="Color theme">
             {THEMES.map(theme => <button type="button" class="theme-swatch" data-theme-button={theme} title={themeLabel(theme)} aria-label={`${themeLabel(theme)} theme`} aria-pressed={theme === defaultTheme}></button>)}
-          </div>}
+          </div>
         </div>
       </div>
       {Astro.url.pathname === '/' && <p class="wall-tagline">A little corner of the internet, curated by {authorCredit} — no accounts, just curiosity.</p>}

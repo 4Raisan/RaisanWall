@@ -169,7 +169,14 @@
     html[data-theme-animate] .site-header,
     html[data-theme-animate] .site-footer,
     html[data-theme-animate] .wall-tagline,
-    html[data-theme-animate] .search-dialog {
+    html[data-theme-animate] .search-dialog,
+    html[data-theme-animate] .studio-shell,
+    html[data-theme-animate] .login-card,
+    html[data-theme-animate] .studio-stats > div,
+    html[data-theme-animate] .post-table,
+    html[data-theme-animate] .settings-panel form,
+    html[data-theme-animate] .editor-dialog,
+    html[data-theme-animate] .confirm-dialog {
       transition: background-color .16s ease, color .16s ease, border-color .16s ease;
     }
   }
