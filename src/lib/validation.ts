@@ -1,7 +1,8 @@
 import { supportedTopics } from './topics';
 import { deriveExcerpt } from './content';
 import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
-import { CATEGORIES, THEMES, ENDING_COUNTS, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedPost } from './types';
+import { CLAIMED_TITLE_MAX, claimedMediaKey, isBundledClaimedLogo } from './claimed';
+import { CATEGORIES, THEMES, ENDING_COUNTS, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedClaimed, type ValidatedPost } from './types';
 
 export class HttpError extends Error {
   constructor(message: string, public status = 400) { super(message); this.name = 'HttpError'; }
@@ -268,6 +269,37 @@ export function parseStoredRanking(value: string): CodingAgentRanking | null {
   } catch {
     return null;
   }
+}
+
+function claimedLogo(value: unknown): string {
+  const logo = text(value, 'logo', 2048, true);
+  if (claimedMediaKey(logo) || isBundledClaimedLogo(logo)) return logo;
+  try {
+    const parsed = new URL(logo);
+    if (/^https:\/\//i.test(logo) && parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) return parsed.href;
+  } catch { /* Fall through to the shared error. */ }
+  throw new HttpError('logo must be an uploaded /media/ path, a bundled /claimed/ image, or an HTTPS URL.');
+}
+
+function claimedDate(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new HttpError('ends_on must be a calendar date.');
+  const date = validateDate(value, 'ends_on');
+  if (!date) throw new HttpError('ends_on must be a calendar date.');
+  return value;
+}
+
+/** Create requires title, ends_on and logo. Update keeps omitted fields from the existing entry. */
+export function validateClaimed(input: unknown, existing?: ValidatedClaimed): ValidatedClaimed {
+  const data = objectInput(input);
+  const get = (key: keyof ValidatedClaimed) => data[key] !== undefined ? data[key] : existing?.[key];
+  if (!existing && (data.title === undefined || data.ends_on === undefined || data.logo === undefined)) {
+    throw new HttpError('title, ends_on, and logo are required.');
+  }
+  return {
+    title: singleLine(get('title'), 'title', CLAIMED_TITLE_MAX, true),
+    ends_on: claimedDate(get('ends_on')),
+    logo: claimedLogo(get('logo')),
+  };
 }
 
 export function validatePreview(input: unknown): { body: string; format: 'markdown' | 'html' } {

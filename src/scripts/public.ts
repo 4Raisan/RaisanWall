@@ -145,7 +145,7 @@ function glide(root: HTMLElement, previous: Map<string, DOMRect>, activeBefore?:
 }
 
 let pending: AbortController | undefined;
-type WallFocus = 'topic' | 'category' | 'sort' | 'feed';
+type WallFocus = 'topic' | 'category' | 'sort' | 'feed' | 'claimed';
 
 async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
   const current = wall();
@@ -179,7 +179,7 @@ async function loadWall(url: URL, push: boolean, focus: WallFocus = 'feed') {
     if (!push) window.scrollTo({ top: history.state?.wallY ?? 0, behavior: 'instant' });
     else if (focus === 'feed') window.scrollTo({ top: 0, behavior: 'instant' });
     glide(next, previous, activeBefore);
-    const focusTarget = focus === 'topic' ? '#topic' : focus === 'category' ? '[aria-current=page]' : focus === 'sort' ? '#sort' : '#feed-title';
+    const focusTarget = focus === 'topic' ? '#topic' : focus === 'category' ? '[aria-current=page]' : focus === 'sort' ? '#sort' : focus === 'claimed' ? '#claimed-title' : '#feed-title';
     if (push) next.querySelector<HTMLElement>(focusTarget)?.focus({ preventScroll: true });
   } catch {
     if (!request.signal.aborted) {
@@ -213,9 +213,9 @@ if (wall()) {
       if (!motion.matches && link.matches('[data-note-link]')) link.style.viewTransitionName = 'wall-post-title';
       return;
     }
-    if (!link.matches('[data-wall-category], [data-wall-page], [data-wall-link]')) return;
+    if (!link.matches('[data-wall-category], [data-wall-page], [data-wall-link], [data-wall-claimed]')) return;
     event.preventDefault();
-    if (link.href !== location.href) void loadWall(new URL(link.href), true, link.hasAttribute('data-wall-category') ? 'category' : 'feed');
+    if (link.href !== location.href) void loadWall(new URL(link.href), true, link.hasAttribute('data-wall-claimed') ? 'claimed' : link.hasAttribute('data-wall-category') ? 'category' : 'feed');
   });
 
   document.addEventListener('change', event => {

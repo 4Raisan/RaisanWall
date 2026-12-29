@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { isAuthenticated } from '../../lib/auth';
+import { claimedLogoIsPublic } from '../../lib/db';
 import { errorResponse, HttpError, mediaContentType } from '../../lib/validation';
 import type { Env } from '../../lib/types';
 
@@ -15,7 +16,8 @@ const serve: APIRoute = async ({ request, locals, params }) => {
     const publicReference = await env.DB.prepare(`SELECT 1 FROM posts
       WHERE status IN ('published', 'scheduled') AND published_at IS NOT NULL AND julianday(published_at) <= julianday(?)
         AND (cover_image = ? OR instr(body, ?) > 0) LIMIT 1`)
-      .bind(new Date().toISOString(), path, path).first();
+      .bind(new Date().toISOString(), path, path).first()
+      || await claimedLogoIsPublic(env.DB, path);
     if (!publicReference && !await isAuthenticated(request, env)) throw new HttpError('Media not found.', 404);
     const object = request.method === 'HEAD' ? await env.MEDIA.head(key) : await env.MEDIA.get(key);
     if (!object) throw new HttpError('Media not found.', 404);
