@@ -76,7 +76,13 @@ describe('public wall defaults', () => {
     expect(layout).toContain("defaultTheme = 'ocean'");
     expect(layout).toContain("'/og.png'");
     expect(layout).toContain('property="og:image"');
+    expect(layout).toContain('data-theme={defaultTheme}');
+    expect(layout).toContain('<script is:inline src="/wall-theme.js"></script>');
+    expect(layout).toContain('class="theme-swatches"');
+    expect(layout).not.toContain("studio ? undefined : defaultTheme");
+    expect(layout).not.toContain('{!studio && <script is:inline src="/wall-theme.js"></script>}');
     expect(theme).toContain("root.dataset.theme || 'ocean'");
+    expect(theme).toContain("const key = 'raisanwall-theme'");
     expect(index).not.toContain('Open Studio');
     expect(wall).not.toContain('text-transform: uppercase');
     expect(wall).not.toContain('legacy-mark');
@@ -88,6 +94,7 @@ describe('public wall defaults', () => {
     const wall = readFileSync(new URL('../src/styles/wall.css', import.meta.url), 'utf8');
     const post = readFileSync(new URL('../src/pages/post/[slug].astro', import.meta.url), 'utf8');
     const studio = readFileSync(new URL('../src/pages/studio.astro', import.meta.url), 'utf8');
+    const studioCss = readFileSync(new URL('../src/styles/studio.css', import.meta.url), 'utf8');
     const editor = readFileSync(new URL('../src/scripts/studio.ts', import.meta.url), 'utf8');
     const banner = note.slice(note.indexOf('class="note-banner"'), note.indexOf('</div>', note.indexOf('class="note-banner"')));
     expect(banner).toContain('PostMark');
@@ -107,6 +114,10 @@ describe('public wall defaults', () => {
     expect(post).not.toContain('PostCard');
     expect(studio).toContain('name="pinned"');
     expect(studio).toContain('PUT / PATCH');
+    expect(studio).toContain('defaultTheme={settings.default_theme}');
+    expect(studioCss).toContain('background: var(--surface)');
+    expect(studioCss).toContain('.editor-dialog');
+    expect(studioCss).not.toContain('background: white');
     expect(editor).toContain('data.pinned');
   });
 });
