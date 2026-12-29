@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
+import { claimedMediaKey } from './claimed';
 import type { Env, Post, ValidatedPost } from './types';
 
 const keyPattern = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(?:png|jpg|webp|gif|avif)';
@@ -22,6 +23,16 @@ export function referencedMedia(post: Pick<ValidatedPost, 'body' | 'cover_image'
   return [...new Set(decode(parts.join('\n')).match(new RegExp(keyPattern, 'g')) ?? [])];
 }
 export const mediaWritable = `NOT EXISTS (SELECT 1 FROM media_cleanup WHERE state IN ('claimed', 'deleted') AND key IN (SELECT value FROM json_each(?)))`;
+
+async function claimedKeys(db: D1Database): Promise<Set<string>> {
+  try {
+    const { results } = await db.prepare('SELECT logo FROM claimed').all<{ logo: string }>();
+    return new Set(results.map(row => claimedMediaKey(row.logo)).filter((key): key is string => Boolean(key)));
+  } catch (error) {
+    if (error instanceof Error && /no such table: claimed/i.test(`${error.message} ${error.cause ?? ''}`)) return new Set();
+    throw error;
+  }
+}
 
 function owned(url: string): string | null {
   return new RegExp(`^/media/(${keyPattern})(?:[?#].*)?$`).exec(decode(url))?.[1] ?? null;
@@ -79,13 +90,14 @@ export async function archiveExpiredOffers(env: Env, now: Date = new Date()): Pr
     .bind(timestamp, cutoff).all<Post>();
   for (const post of due.results) {
     const detached = detach(post);
+    const retained = await claimedKeys(env.DB);
     const version = new Date(Math.max(now.getTime(), Date.parse(post.updated_at) + 1)).toISOString();
     // Queue insertion is conditional on this CAS winning, in the same transaction.
     await env.DB.batch([
       env.DB.prepare(`UPDATE posts SET status = 'archived', pinned = 0, body = ?, cover_image = ?, updated_at = ?
         WHERE id = ? AND updated_at = ?`).bind(detached.body, detached.cover, version, post.id, post.updated_at),
       env.DB.prepare(`INSERT OR IGNORE INTO media_cleanup(key)
-        SELECT value FROM json_each(?) WHERE changes() = 1`).bind(JSON.stringify(detached.keys)),
+        SELECT value FROM json_each(?) WHERE changes() = 1`).bind(JSON.stringify(detached.keys.filter(key => !retained.has(key)))),
     ]);
   }
   const queued = await env.DB.prepare("SELECT key, state FROM media_cleanup WHERE state != 'deleted'").all<{ key: string; state: string }>();
@@ -97,6 +109,7 @@ export async function archiveExpiredOffers(env: Env, now: Date = new Date()): Pr
         env.DB.prepare('SELECT body, cover_image, link_url FROM posts'),
       ]);
       if ((snapshot[1].results as unknown as ValidatedPost[]).some(post => referencedMedia(post).includes(item.key))) continue;
+      if ((await claimedKeys(env.DB)).has(item.key)) continue;
       const claimed = await env.DB.prepare(`UPDATE media_cleanup SET state = 'claimed' WHERE key = ? AND state = 'pending'
         AND (SELECT version FROM posts_revision WHERE id = 1) = ? RETURNING key`)
         .bind(item.key, (snapshot[0].results[0] as { version: number }).version).first();

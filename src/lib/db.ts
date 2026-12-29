@@ -1,7 +1,8 @@
 import { supportedTopics } from './topics';
 import { authorBio, authorGithub, authorName, defaultTagline, legacyAuthor } from './author';
 import { CODING_AGENT_RANKING_KEY, defaultCodingAgentRanking } from './ranking';
-import { CATEGORIES, ENDING_COUNTS, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedPost } from './types';
+import { CLAIMED_LIMIT, claimedMediaKey } from './claimed';
+import { CATEGORIES, ENDING_COUNTS, type ClaimedEntry, type CodingAgentRanking, type Post, type PostQuery, type PostsResult, type RankingWrite, type Settings, type Stats, type ValidatedClaimed, type ValidatedPost } from './types';
 import { HttpError, parseStoredRanking, validateQuery } from './validation';
 import { mediaWritable, referencedMedia } from './offer-lifecycle';
 
@@ -251,6 +252,101 @@ export async function getStats(db: D1Database): Promise<Stats> {
     started_at: settings.launch_date, last_updated: totals.last_updated,
     categories: CATEGORIES.map(category => ({ category, count: Number(counts.find(row => row.category === category)?.count ?? 0) })),
   };
+}
+
+const claimedMediaWritable = `NOT EXISTS (SELECT 1 FROM media_cleanup WHERE state IN ('claimed', 'deleted') AND key = ?)`;
+
+async function assertClaimedLogoWritable(db: D1Database, logo: string): Promise<void> {
+  const key = claimedMediaKey(logo);
+  if (!key) return;
+  const retired = await db.prepare(`SELECT 1 FROM media_cleanup WHERE state IN ('claimed', 'deleted') AND key = ?`).bind(key).first();
+  if (retired) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
+}
+
+async function queueUnusedClaimedMedia(db: D1Database, logo: string): Promise<void> {
+  const key = claimedMediaKey(logo);
+  if (!key) return;
+  const path = `/media/${key}`;
+  await db.prepare(`INSERT OR IGNORE INTO media_cleanup(key)
+    SELECT ? WHERE NOT EXISTS (SELECT 1 FROM claimed WHERE logo = ?)
+      AND NOT EXISTS (
+        SELECT 1 FROM posts WHERE cover_image = ? OR instr(body, ?) > 0 OR link_url = ?
+      )`).bind(key, path, path, path, path).run();
+}
+
+export async function getClaimed(db: D1Database): Promise<ClaimedEntry[]> {
+  try {
+    const { results } = await db.prepare('SELECT id, title, ends_on, logo, created_at, updated_at FROM claimed ORDER BY ends_on, title, id')
+      .all<ClaimedEntry>();
+    return results;
+  } catch (error) {
+    if (error instanceof Error && /no such table: claimed/i.test(`${error.message} ${error.cause ?? ''}`)) return [];
+    throw error;
+  }
+}
+
+export async function getClaimedById(db: D1Database, id: string): Promise<ClaimedEntry | null> {
+  return await db.prepare('SELECT id, title, ends_on, logo, created_at, updated_at FROM claimed WHERE id = ?').bind(id).first<ClaimedEntry>();
+}
+
+export async function claimedLogoIsPublic(db: D1Database, path: string): Promise<boolean> {
+  try {
+    return Boolean(await db.prepare('SELECT 1 FROM claimed WHERE logo = ? LIMIT 1').bind(path).first());
+  } catch (error) {
+    if (error instanceof Error && /no such table: claimed/i.test(`${error.message} ${error.cause ?? ''}`)) return false;
+    throw error;
+  }
+}
+
+export async function claimedMediaKeys(db: D1Database): Promise<string[]> {
+  try {
+    const { results } = await db.prepare('SELECT logo FROM claimed').all<{ logo: string }>();
+    return results.map(row => claimedMediaKey(row.logo)).filter((key): key is string => Boolean(key));
+  } catch (error) {
+    if (error instanceof Error && /no such table: claimed/i.test(`${error.message} ${error.cause ?? ''}`)) return [];
+    throw error;
+  }
+}
+
+export async function createClaimed(db: D1Database, data: ValidatedClaimed): Promise<ClaimedEntry> {
+  const count = await db.prepare('SELECT COUNT(*) AS total FROM claimed').first<{ total: number }>();
+  if (Number(count?.total ?? 0) >= CLAIMED_LIMIT) throw new HttpError(`Claimed can hold at most ${CLAIMED_LIMIT} entries.`);
+  await assertClaimedLogoWritable(db, data.logo);
+  const now = new Date().toISOString();
+  const entry: ClaimedEntry = { ...data, id: crypto.randomUUID(), created_at: now, updated_at: now };
+  const key = claimedMediaKey(data.logo) ?? '';
+  const inserted = await db.prepare(`INSERT INTO claimed (id, title, ends_on, logo, created_at, updated_at)
+    SELECT ?, ?, ?, ?, ?, ? WHERE ? = '' OR ${claimedMediaWritable} RETURNING id`)
+    .bind(entry.id, data.title, data.ends_on, data.logo, now, now, key, key).first();
+  if (!inserted) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
+  return entry;
+}
+
+export async function updateClaimed(db: D1Database, existing: ClaimedEntry, data: ValidatedClaimed): Promise<ClaimedEntry> {
+  await assertClaimedLogoWritable(db, data.logo);
+  const now = new Date(Math.max(Date.now(), Date.parse(existing.updated_at) + 1)).toISOString();
+  const key = claimedMediaKey(data.logo) ?? '';
+  const row = await db.prepare(`UPDATE claimed SET title = ?, ends_on = ?, logo = ?, updated_at = ?
+    WHERE id = ? AND updated_at = ? AND (? = '' OR ${claimedMediaWritable}) RETURNING id, title, ends_on, logo, created_at, updated_at`)
+    .bind(data.title, data.ends_on, data.logo, now, existing.id, existing.updated_at, key, key).first<ClaimedEntry>();
+  if (!row) {
+    const current = await getClaimedById(db, existing.id);
+    if (current?.updated_at === existing.updated_at) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
+    if (current) throw new HttpError('Claimed entry has changed. Reload and try again.', 409);
+    throw new HttpError('Claimed entry not found.', 404);
+  }
+  if (existing.logo !== data.logo) await queueUnusedClaimedMedia(db, existing.logo);
+  return row;
+}
+
+export async function deleteClaimed(db: D1Database, id: string, version?: string): Promise<void> {
+  const existing = await getClaimedById(db, id);
+  if (!existing) throw new HttpError('Claimed entry not found.', 404);
+  const result = await db.prepare('DELETE FROM claimed WHERE id = ? AND (? IS NULL OR updated_at = ?)')
+    .bind(id, version ?? null, version ?? null).run();
+  if (!result.meta.changes && version) throw new HttpError('Claimed entry changed or was removed. Reload and try again.', 409);
+  if (!result.meta.changes) throw new HttpError('Claimed entry not found.', 404);
+  await queueUnusedClaimedMedia(db, existing.logo);
 }
 
 /** Reserve before checking credentials, so concurrent attempts cannot bypass the limit. */
