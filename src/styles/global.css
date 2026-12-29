@@ -56,23 +56,8 @@
   .category-label.games { background: #e9f3e9; color: #518058; }
   .category-label.offers { background: #e6f4ef; color: #36806d; }
   .category-label.thoughts { background: #eceff5; color: #6c7894; }
-  .post-card { min-width: 0; border: var(--card-border-width, 1px) solid var(--line); background: var(--surface); border-radius: var(--card-radius, 11px); overflow: hidden; display: flex; flex-direction: column; transition: transform .2s, box-shadow .2s; }
-  .post-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px #28214708; }
-  .card-image { display: block; aspect-ratio: 2.2; overflow: hidden; position: relative; background: var(--tint); }
-  .card-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
-  .post-card:hover .card-image img { transform: scale(1.025); }
-  .image-label { position: absolute; top: 15px; left: 15px; background: #ffffffeb; color: #6e58a2; padding: 5px 9px; border-radius: 5px; display: flex; align-items: center; gap: 5px; font: 9px var(--mono); letter-spacing: .5px; }
-  .card-content { padding: 20px; display: flex; flex-direction: column; flex: 1; }
-  .card-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .meta-date { color: #92929e; font-size: 10px; white-space: nowrap; }
-  .post-card h2 { font-size: 17px; font-weight: 750; line-height: 1.45; letter-spacing: -.45px; margin-bottom: 9px; }
-  .post-card h2 a:hover { color: var(--accent); }
-  .card-excerpt { color: var(--muted); font-size: 12px; line-height: 1.8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 17px; }
-  .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 13px; border-top: 1px solid var(--line); }
   .card-tags { display: flex; gap: 9px; flex-wrap: wrap; font-size: 10px; color: #9896a4; }
   .card-tags a:hover { color: var(--accent); }
-  .card-read { color: var(--accent); line-height: 1; }
-  .offer-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--muted); margin: -2px 0 12px; }
   .offer-status { display: inline-flex; gap: 5px; align-items: center; color: var(--mint); font-size: 11px; font-weight: 500; }
   .offer-status i { width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
   .offer-status.expired { color: #9d6c72; }
@@ -123,9 +108,6 @@
   .view-button { background: none; border: 0; width: 26px; height: 27px; border-radius: 4px; color: var(--muted); }
   .view-button.active { background: var(--tint); color: var(--accent); }
   .post-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-  .text-card h2 { font-size: 20px; }
-  .text-card .card-excerpt { -webkit-line-clamp: 5; }
-  .text-card { background-image: radial-gradient(ellipse at 100% 0, var(--tint) 0, transparent 60%); }
   .filter-bar { display: flex; align-items: center; justify-content: space-between; background: var(--tint); border-radius: 6px; padding: 10px 13px; color: var(--muted); font-size: 11px; margin-bottom: 18px; }
   .filter-bar a { display: flex; align-items: center; gap: 5px; color: var(--accent); }
   .feed-end { display: flex; align-items: center; justify-content: center; gap: 9px; color: #aaa1b6; font-size: 10px; padding: 32px 0 40px; }

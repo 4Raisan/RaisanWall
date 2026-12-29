@@ -17,21 +17,29 @@ export const GET: APIRoute = async ({ request, locals, params }) => {
   } catch (error) { return errorResponse(error); }
 };
 
+/** Partial update. Omitted fields stay as they are, so a publisher can set or clear `pinned` alone. */
+async function update(request: Request, env: Env, id: string): Promise<Response> {
+  const denied = await requireAuth(request, env);
+  if (denied) return denied;
+  const existing = await getPostById(env.DB, id, true);
+  if (!existing) throw new HttpError('Post not found.', 404);
+  const input = await readJson(request);
+  if (Object.hasOwn(input, 'expected_updated_at') && input.expected_updated_at !== existing.updated_at) {
+    throw new HttpError('Post has changed. Reload and try again.', 409);
+  }
+  delete input.expected_updated_at;
+  const data = validatePost(input, existing);
+  return json({ post: await updatePost(env.DB, existing, data) });
+}
+
+export const PUT: APIRoute = async ({ request, locals, params }) => {
+  try { return await update(request, locals.env as Env, params.id ?? ''); }
+  catch (error) { return errorResponse(error); }
+};
+
 export const PATCH: APIRoute = async ({ request, locals, params }) => {
-  try {
-    const env = locals.env as Env;
-    const denied = await requireAuth(request, env);
-    if (denied) return denied;
-    const existing = await getPostById(env.DB, params.id ?? '', true);
-    if (!existing) throw new HttpError('Post not found.', 404);
-    const input = await readJson(request);
-    if (Object.hasOwn(input, 'expected_updated_at') && input.expected_updated_at !== existing.updated_at) {
-      throw new HttpError('Post has changed. Reload and try again.', 409);
-    }
-    delete input.expected_updated_at;
-    const data = validatePost(input, existing);
-    return json({ post: await updatePost(env.DB, existing, data) });
-  } catch (error) { return errorResponse(error); }
+  try { return await update(request, locals.env as Env, params.id ?? ''); }
+  catch (error) { return errorResponse(error); }
 };
 
 export const DELETE: APIRoute = async ({ request, locals, params }) => {

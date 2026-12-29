@@ -47,9 +47,12 @@ function paintCover(img: HTMLImageElement) {
   const mode = classifyCover(sampleCover(img));
   const mark = img.closest<HTMLElement>('.note-banner-mark');
   if (!mark) return;
-  mark.classList.toggle('logo-plate', mode === 'plate');
+  mark.classList.toggle('logo-plate', mode === 'plate' && mark.classList.contains('small-mark'));
   mark.classList.toggle('fit-contain', mode === 'mark');
-  img.closest<HTMLElement>('.wall-note')?.classList.toggle('is-scene', mode === 'scene');
+  const note = img.closest<HTMLElement>('.wall-note');
+  note?.classList.toggle('is-scene', mode === 'scene');
+  note?.classList.toggle('is-plate', mode === 'plate');
+  note?.classList.toggle('is-mark', mode === 'mark');
 }
 
 function refreshCovers(root: Pick<Document, 'querySelectorAll'> = document) {

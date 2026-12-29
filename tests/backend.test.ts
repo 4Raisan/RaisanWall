@@ -11,7 +11,7 @@ import { clearLoginAttempts, setFeature, getFeatures, createPost, getCategoryCou
 import { defaultCodingAgentRanking } from '../src/lib/ranking';
 import { detectImage, errorResponse, mediaContentType, readJson, readLimitedBody, validateDate, validatePost, validatePreview, validateQuery, validateRankingUpdate, validateSettings, validateUrl, validateVisitPath } from '../src/lib/validation';
 import { GET as listPosts, POST as postPost } from '../src/pages/api/posts/index';
-import { GET as detailPost, PATCH as patchPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
+import { GET as detailPost, PATCH as patchPost, PUT as putPost, DELETE as deletePost } from '../src/pages/api/posts/[id]';
 import { PUT as featurePost } from '../src/pages/api/posts/[id]/feature';
 import { POST as login } from '../src/pages/api/auth/login';
 import { POST as logout } from '../src/pages/api/auth/logout';
@@ -288,6 +288,22 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(ending.map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
     expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null });
     expect(Number((await getCategoryCounts(db, now)).find(row => row.category === 'Offers')?.count)).toBe(5);
+  });
+  it('sets and clears pinned through POST, PUT, and PATCH without unpublishing the post', async () => {
+    const created = await invoke(postPost, jsonRequest('/api/posts', { ...base, slug: 'pin-me', category: 'AI & tech', status: 'published', pinned: true }, bearer), env);
+    expect(created.status).toBe(201);
+    let post = (await created.json() as { post: Post }).post;
+    expect(post.pinned).toBe(true);
+    const cleared = await invoke(putPost, jsonRequest(`/api/posts/${post.id}`, { pinned: false, expected_updated_at: post.updated_at }, bearer, 'PUT'), env, { id: post.id });
+    expect(cleared.status).toBe(200);
+    post = (await cleared.json() as { post: Post }).post;
+    expect(post).toMatchObject({ pinned: false, slug: 'pin-me', status: 'published', title: base.title });
+    const pinned = await invoke(patchPost, jsonRequest(`/api/posts/${post.id}`, { pinned: true, expected_updated_at: post.updated_at }, bearer, 'PATCH'), env, { id: post.id });
+    expect(pinned.status).toBe(200);
+    expect((await pinned.json() as { post: Post }).post.pinned).toBe(true);
+    expect(await getPostById(db, post.id, true)).toMatchObject({ status: 'published', pinned: true });
+    expect((await invoke(putPost, jsonRequest(`/api/posts/${post.id}`, { pinned: false }, {}, 'PUT'), env, { id: post.id })).status).toBe(401);
+    expect(await getPostById(db, post.id, true)).toMatchObject({ status: 'published', pinned: true });
   });
   it('keeps all marked posts across categories, fills by date and respects visibility', async () => {
     const now = new Date('2026-12-15T00:00:00Z');

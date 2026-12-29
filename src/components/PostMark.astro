@@ -7,9 +7,9 @@ const { image, small, category } = Astro.props;
 const icon = category ? categoryIcons[category] : '';
 ---
 {image
-  ? <span class:list={['note-banner-mark', 'logo-plate', { 'small-mark': small }]}>
-      <img src={image} alt="" width={small ? 32 : 48} height={small ? 32 : 48} loading="lazy" decoding="async" data-cover-fit/>
+  ? <span class:list={['note-banner-mark', small ? 'logo-plate' : 'banner-fill', { 'small-mark': small }]}>
+      <img src={image} alt="" width={small ? 32 : 1200} height={small ? 32 : 630} loading="lazy" decoding="async" data-cover-fit/>
     </span>
   : icon
-    ? <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name={icon} size={small ? 16 : 20}/></span>
-    : <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name="spark" size={small ? 16 : 20}/></span>}
+    ? <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name={icon} size={small ? 16 : 28}/></span>
+    : <span class:list={['category-mark', { 'small-mark': small }]} aria-hidden="true"><Icon name="spark" size={small ? 16 : 28}/></span>}
