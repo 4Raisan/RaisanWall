@@ -20,9 +20,9 @@ Run `npm run build` and `npm test` to check the project.
 
 ## Deploy to Cloudflare Workers
 
-GitHub Actions runs tests, Astro checks and a build on pull requests. Pushes to `main` also deploy the checked build and probe the live wall and RSS feed. To redeploy, run **Check and deploy RaisanWall** on `main` from the Actions tab.
+GitHub Actions runs tests, Astro checks and a build on pull requests. Pushes to `main` also apply remote D1 migrations, deploy the checked build, and probe the live wall and RSS feed. To redeploy, run **Check and deploy RaisanWall** on `main` from the Actions tab.
 
-Set repository Actions secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (scoped to deploy this Worker), `D1_DATABASE_ID` and `KV_NAMESPACE_ID`. Keep the placeholder IDs in Git. The workflow fills them in before building on the runner. Worker secrets and remote database migrations are managed separately.
+Set repository Actions secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (scoped to deploy this Worker and apply D1 migrations), `D1_DATABASE_ID` and `KV_NAMESPACE_ID`. Keep the placeholder IDs in Git. The workflow fills them in before building on the runner. Worker secrets stay in Cloudflare.
 
 On Windows, `deploy-wall.bat --check` tests and builds the latest pushed `main` in a temporary directory. Run `deploy-wall.bat` without arguments for a manual deployment using local Wrangler credentials and bindings.
 
@@ -35,4 +35,4 @@ For an existing deployment, recover the `DB`, `MEDIA`, and `SESSION` values from
 3. Configure ADMIN_PASSWORD, AGENT_TOKEN, and SESSION_SECRET as Worker secrets.
 4. Apply migrations with `npx wrangler d1 migrations apply DB --remote`, then run `npm run deploy`.
 
-Claimed offers live in their own table. After this feature ships, apply migration `0004_claimed.sql` on the remote database so the PopVPN Premium seed and later Studio edits persist. Offer posts also need migration `0005_offer_end_type.sql` so `offer_end_type` (`claim_by` or `free_until`) can be stored. Until that column exists, public pages treat every offer as `claim_by`. The GitHub deploy workflow does not apply D1 migrations.
+Claimed offers live in their own table. Migration `0004_claimed.sql` keeps the PopVPN Premium seed and later Studio edits. Offer posts use migration `0005_offer_end_type.sql` so `offer_end_type` (`claim_by` or `free_until`) can be stored. Until that column exists, public pages treat every offer as `claim_by`. Pushes to `main` apply pending remote migrations with `npx wrangler d1 migrations apply DB --remote` before the Worker deploy.
