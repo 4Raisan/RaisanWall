@@ -47,6 +47,8 @@ jobs:
           NODE
       - run: npm run build
       - name: Apply remote D1 migrations
+        id: d1_migrations
+        continue-on-error: true
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -55,8 +57,13 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
           : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
           npx wrangler d1 migrations apply DB --remote
+      - name: Warn if D1 migrations failed
+        if: steps.d1_migrations.outcome == 'failure'
+        run: |
+          echo "::warning title=D1 migrations did not apply::Remote D1 migrations failed and will not block deploy. The Cloudflare API token can deploy Workers but may lack D1 permission (error 7403). Apply migrations separately when the token has D1 access."
       - name: Deploy to Cloudflare Workers
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: deploy
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.d1_migrations.outcome != 'skipped' }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -65,7 +72,7 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
           npm exec -- wrangler deploy --message "GitHub $GITHUB_SHA"
       - name: Check live wall and feed
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.deploy.outcome == 'success' }}
         run: |
           for path in / /rss.xml /sitemap.xml /robots.txt; do
             curl --fail --silent --show-error --retry 3 --max-time 30 "https://raisanwall.raisan.workers.dev$path" -o /dev/null
