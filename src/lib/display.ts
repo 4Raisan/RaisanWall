@@ -1,3 +1,5 @@
+import type { OfferEndType } from './types';
+
 export const categories = ['AI & tech', 'Apps', 'Games', 'Offers', 'Thoughts'] as const;
 export const categoryIcons: Record<string, string> = { 'AI & tech': 'spark', Apps: 'app', Games: 'game', Offers: 'tag', Thoughts: 'thought' };
 
@@ -36,5 +38,23 @@ export function offerState(start: string | null, end: string | null) {
   if (start && new Date(start).getTime() > Date.now()) return 'Upcoming';
   if (end && new Date(end).getTime() <= Date.now()) return 'Expired';
   return 'Active';
+}
+/** Missing or unknown values keep the original claim-by meaning. */
+export function offerEndType(value: string | null | undefined): OfferEndType {
+  return value === 'free_until' ? 'free_until' : 'claim_by';
+}
+/** Date badge for an offer end, such as Claim by Jan 2 or Free until Jan 2. */
+export function offerEndDateLabel(end: string, type?: string | null, long = false) {
+  const date = dateLabel(end, long);
+  return offerEndType(type) === 'free_until' ? `Free until ${date}` : `Claim by ${date}`;
+}
+/** Countdown used on the Ending soon strip. */
+export function offerEndCountdown(deadline: string | null, type?: string | null, now = Date.now()) {
+  if (!deadline) return 'Ending soon';
+  const days = Math.ceil((Date.parse(deadline) - now) / 86_400_000);
+  if (offerEndType(type) === 'free_until') {
+    return days <= 1 ? 'Free use ends within a day' : `Free use ends in ${days} days`;
+  }
+  return days <= 1 ? 'Claim within a day' : `Claim in ${days} days`;
 }
 export const compactNumber = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);

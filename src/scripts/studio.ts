@@ -93,6 +93,7 @@ function openEditor(post: Post | null = null) {
     for (const key of ['title', 'slug', 'excerpt', 'body', 'format', 'category', 'cover_image', 'link_url', 'link_label', 'invite_code', 'status'] as const) field(key).value = post[key] || '';
     field('tags').value = post.tags.join(', ');
     for (const key of ['offer_start', 'offer_end', 'published_at'] as const) field(key).value = localDate(post[key]);
+    field('offer_end_type').value = post.offer_end_type === 'free_until' ? 'free_until' : 'claim_by';
     (field('pinned') as HTMLInputElement).checked = post.pinned;
   }
   syncTopics(); updatePublishing(); showCover(post?.cover_image || ''); editor.showModal();
@@ -195,6 +196,7 @@ form?.addEventListener('submit', async event => {
   if (field('slug').value.trim()) data.slug = field('slug').value.trim();
   for (const key of ['cover_image', 'link_url', 'link_label', 'invite_code']) data[key] = field(key).value.trim() || null;
   for (const key of ['offer_start', 'offer_end']) data[key] = field(key).value ? new Date(field(key).value).toISOString() : null;
+  data.offer_end_type = field('offer_end_type').value === 'free_until' ? 'free_until' : 'claim_by';
   data.tags = readTags();
   data.pinned = (field('pinned') as HTMLInputElement).checked;
   if (data.status === 'scheduled') data.published_at = currentPost?.published_at && localDate(currentPost.published_at) === field('published_at').value ? currentPost.published_at : new Date(field('published_at').value).toISOString();

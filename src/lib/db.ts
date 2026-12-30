@@ -6,8 +6,13 @@ import { CATEGORIES, ENDING_COUNTS, type ClaimedEntry, type CodingAgentRanking, 
 import { HttpError, parseStoredRanking, validateQuery } from './validation';
 import { mediaWritable, referencedMedia } from './offer-lifecycle';
 
-interface PostRow extends Omit<Post, 'tags' | 'pinned'> { tags: string; pinned: number }
-function toPost(row: PostRow): Post { return { ...row, tags: JSON.parse(row.tags), pinned: row.pinned === 1 }; }
+interface PostRow extends Omit<Post, 'tags' | 'pinned' | 'offer_end_type'> { tags: string; pinned: number; offer_end_type?: string | null }
+function toPost(row: PostRow): Post {
+  return { ...row, tags: JSON.parse(row.tags), pinned: row.pinned === 1, offer_end_type: row.offer_end_type === 'free_until' ? 'free_until' : 'claim_by' };
+}
+function missingOfferEndType(error: unknown): boolean {
+  return error instanceof Error && /(?:no such column:.*offer_end_type|no column named offer_end_type)/i.test(`${error.message} ${error.cause ?? ''}`);
+}
 const visible = "status IN ('published', 'scheduled') AND published_at IS NOT NULL AND julianday(published_at) <= julianday(?)";
 const activeOffers = `${visible}
   AND (offer_start IS NULL OR julianday(offer_start) <= julianday(?))
@@ -59,9 +64,9 @@ export async function getPostBySlug(db: D1Database, slug: string): Promise<Post 
 
 export async function getEndingOffers(db: D1Database, now = new Date(), slots: typeof ENDING_COUNTS[number] = 3) {
   const timestamp = now.toISOString();
-  const { results } = await db.prepare(`
+  const query = (withType: boolean) => `
     WITH candidates AS (
-      SELECT id, slug, title, offer_end, cover_image, category,
+      SELECT id, slug, title, offer_end, ${withType ? 'offer_end_type, ' : ''}cover_image, category,
         EXISTS(SELECT 1 FROM settings WHERE key = 'ending:' || posts.id) AS marked
       FROM posts WHERE ${activeOffers}
     ), ranked AS (
@@ -69,8 +74,17 @@ export async function getEndingOffers(db: D1Database, now = new Date(), slots: t
       FROM candidates WHERE marked OR offer_end IS NOT NULL
     )
     SELECT * FROM ranked WHERE marked OR position <= ? ORDER BY position
-  `).bind(timestamp, timestamp, timestamp, slots).all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'>>();
-  return results;
+  `;
+  const read = async (withType: boolean) => {
+    const { results } = await db.prepare(query(withType)).bind(timestamp, timestamp, timestamp, slots)
+      .all<Pick<Post, 'slug' | 'title' | 'offer_end' | 'cover_image' | 'category'> & { offer_end_type?: string | null }>();
+    return results.map(row => ({ ...row, offer_end_type: row.offer_end_type === 'free_until' ? 'free_until' as const : 'claim_by' as const }));
+  };
+  try { return await read(true); }
+  catch (error) {
+    if (missingOfferEndType(error)) return read(false);
+    throw error;
+  }
 }
 
 export async function getHotOffers(db: D1Database, now = new Date()) {
@@ -108,10 +122,13 @@ export async function getPostById(db: D1Database, id: string, includePrivate = f
 
 const columns = [
   'slug', 'title', 'excerpt', 'body', 'format', 'category', 'tags', 'cover_image',
-  'link_url', 'link_label', 'invite_code', 'offer_start', 'offer_end', 'status', 'published_at', 'pinned',
+  'link_url', 'link_label', 'invite_code', 'offer_start', 'offer_end', 'offer_end_type', 'status', 'published_at', 'pinned',
 ] as const;
-function values(post: ValidatedPost): (string | number | null)[] {
-  return columns.map(key => key === 'tags' ? JSON.stringify(post.tags) : key === 'pinned' ? Number(post.pinned) : post[key]) as (string | number | null)[];
+function writeColumns(includeType: boolean) {
+  return includeType ? columns : columns.filter(key => key !== 'offer_end_type');
+}
+function values(post: ValidatedPost, includeType = true): (string | number | null)[] {
+  return writeColumns(includeType).map(key => key === 'tags' ? JSON.stringify(post.tags) : key === 'pinned' ? Number(post.pinned) : post[key]) as (string | number | null)[];
 }
 function databaseError(error: unknown): never {
   if (error instanceof Error && /UNIQUE constraint failed: posts\.slug/i.test(error.message + String(error.cause ?? ''))) {
@@ -119,25 +136,42 @@ function databaseError(error: unknown): never {
   }
   throw error;
 }
+function requireOfferEndTypeColumn(data: ValidatedPost): void {
+  if (data.offer_end_type === 'free_until') {
+    throw new HttpError('Apply the offer_end_type migration before saving a free-until offer.', 503);
+  }
+}
 
 export async function createPost(db: D1Database, data: ValidatedPost): Promise<Post> {
   const now = new Date().toISOString();
   const post: Post = { ...data, id: crypto.randomUUID(), created_at: now, updated_at: now };
-  try {
-    const inserted = await db.prepare(`INSERT INTO posts (id, ${columns.join(', ')}, created_at, updated_at)
-      SELECT ${Array(columns.length + 3).fill('?').join(', ')} WHERE ${mediaWritable} RETURNING id`)
-      .bind(post.id, ...values(data), now, now, JSON.stringify(referencedMedia(data))).first();
+  const insert = async (includeType: boolean) => {
+    const cols = writeColumns(includeType);
+    const inserted = await db.prepare(`INSERT INTO posts (id, ${cols.join(', ')}, created_at, updated_at)
+      SELECT ${Array(cols.length + 3).fill('?').join(', ')} WHERE ${mediaWritable} RETURNING id`)
+      .bind(post.id, ...values(data, includeType), now, now, JSON.stringify(referencedMedia(data))).first();
     if (!inserted) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
-  } catch (error) { databaseError(error); }
+  };
+  try { await insert(true); }
+  catch (error) {
+    if (!missingOfferEndType(error)) databaseError(error);
+    requireOfferEndTypeColumn(data);
+    try { await insert(false); }
+    catch (retryError) { databaseError(retryError); }
+  }
   return post;
 }
 
 export async function updatePost(db: D1Database, existing: Post, data: ValidatedPost): Promise<Post> {
   // Advance the version even for same-millisecond writes or a clock moving backwards.
   const now = new Date(Math.max(Date.now(), Date.parse(existing.updated_at) + 1)).toISOString();
+  const update = async (includeType: boolean) => {
+    const cols = writeColumns(includeType);
+    return await db.prepare(`UPDATE posts SET ${cols.map(key => `${key} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND updated_at = ? AND ${mediaWritable} RETURNING *`)
+      .bind(...values(data, includeType), now, existing.id, existing.updated_at, JSON.stringify(referencedMedia(data))).first<PostRow>();
+  };
   try {
-    const row = await db.prepare(`UPDATE posts SET ${columns.map(key => `${key} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND updated_at = ? AND ${mediaWritable} RETURNING *`)
-      .bind(...values(data), now, existing.id, existing.updated_at, JSON.stringify(referencedMedia(data))).first<PostRow>();
+    let row = await update(true);
     if (!row) {
       const exists = await db.prepare('SELECT updated_at FROM posts WHERE id = ?').bind(existing.id).first<{ updated_at: string }>();
       if (exists?.updated_at === existing.updated_at) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
@@ -145,7 +179,24 @@ export async function updatePost(db: D1Database, existing: Post, data: Validated
       throw new HttpError('Post not found.', 404);
     }
     return toPost(row);
-  } catch (error) { return databaseError(error); }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (!missingOfferEndType(error)) return databaseError(error);
+    requireOfferEndTypeColumn(data);
+    try {
+      const row = await update(false);
+      if (!row) {
+        const exists = await db.prepare('SELECT updated_at FROM posts WHERE id = ?').bind(existing.id).first<{ updated_at: string }>();
+        if (exists?.updated_at === existing.updated_at) throw new HttpError('An image has been retired for cleanup. Upload it again before attaching it.', 409);
+        if (exists) throw new HttpError('Post has changed. Reload and try again.', 409);
+        throw new HttpError('Post not found.', 404);
+      }
+      return toPost(row);
+    } catch (retryError) {
+      if (retryError instanceof HttpError) throw retryError;
+      return databaseError(retryError);
+    }
+  }
 }
 
 export async function deletePost(db: D1Database, id: string, version?: string): Promise<void> {

@@ -2,7 +2,7 @@ import { supportedTopics } from './topics';
 import { deriveExcerpt } from './content';
 import { defaultCodingAgentRanking, RANKING_LIMITS } from './ranking';
 import { CLAIMED_TITLE_MAX, claimedMediaKey, isBundledClaimedLogo } from './claimed';
-import { CATEGORIES, THEMES, ENDING_COUNTS, FORMATS, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedClaimed, type ValidatedPost } from './types';
+import { CATEGORIES, THEMES, ENDING_COUNTS, FORMATS, OFFER_END_TYPES, STATUSES, type CodingAgentRanking, type Post, type PostQuery, type RankingItem, type RankingWrite, type Settings, type ValidatedClaimed, type ValidatedPost } from './types';
 
 export class HttpError extends Error {
   constructor(message: string, public status = 400) { super(message); this.name = 'HttpError'; }
@@ -128,12 +128,13 @@ export function validatePost(input: unknown, existing?: Post, now = new Date()):
   const offer_start = validateDate(get('offer_start', null), 'offer_start');
   const offer_end = validateDate(get('offer_end', null), 'offer_end');
   if (offer_start && offer_end && offer_start > offer_end) throw new HttpError('offer_start must not be after offer_end.');
+  const offer_end_type = choice(get('offer_end_type', 'claim_by') ?? 'claim_by', 'offer_end_type', OFFER_END_TYPES);
   const nullableText = (key: 'link_label' | 'invite_code', max: number) => {
     const value = get(key, null);
     return value === null || value === '' ? null : text(value, key, max);
   };
   return {
-    title, body, slug, format, category, status, tags, pinned, published_at, offer_start, offer_end,
+    title, body, slug, format, category, status, tags, pinned, published_at, offer_start, offer_end, offer_end_type,
     excerpt: text(get('excerpt', deriveExcerpt(body, format)), 'excerpt', 500),
     cover_image: validateUrl(get('cover_image', null), 'cover_image', true),
     link_url: validateUrl(get('link_url', null), 'link_url'),

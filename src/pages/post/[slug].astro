@@ -4,7 +4,7 @@ import Icon from '../../components/Icon.astro';
 import WallNote from '../../components/WallNote.astro';
 import { getPostBySlug, getSettings, getPosts } from '../../lib/db';
 import { deriveExcerpt, renderContent } from '../../lib/content';
-import { cardExcerpt, dateLabel, categoryClass, categoryIcons, offerState } from '../../lib/display';
+import { cardExcerpt, dateLabel, categoryClass, categoryIcons, offerEndDateLabel, offerState } from '../../lib/display';
 import '../../styles/wall.css';
 const db = Astro.locals.env.DB;
 const post = await getPostBySlug(db, Astro.params.slug || '');
@@ -34,7 +34,7 @@ const readingTime = Math.max(1, Math.ceil(post.body.split(/\s+/).length / 220));
       <h1 class="article-title">{post.title}</h1>{excerpt && <p class="article-excerpt">{excerpt}</p>}
       <div class="article-byline"><span class="mini-avatar">{settings.author_name.slice(0, 1).toUpperCase()}</span><div><strong>{settings.author_name}</strong><span>{dateLabel(post.published_at, true)}<span class="signoff-dot">·</span>{readingTime} min read</span></div><button class="button subtle share-button" data-share><Icon name="external" size={15}/>Share post</button></div>
       {post.cover_image && <img class="article-cover" src={post.cover_image} alt={`Cover for ${post.title}`} width="960" height="550"/>}
-      {post.category === 'Offers' && <section class="article-offer"><div><span class:list={['offer-status', state.toLowerCase()]}><i></i>{state} offer</span><div class="offer-dates">{post.offer_start && <span>Starts {dateLabel(post.offer_start, true)}</span>}{post.offer_end && <span>Ends {dateLabel(post.offer_end, true)}</span>}</div><small>Dates shown in UTC. Check the provider’s terms before claiming.</small></div>{post.invite_code && state !== 'Expired' && <button class="code-copy" data-copy={post.invite_code}><code>{post.invite_code}</code><span>Copy code<Icon name="copy" size={14}/></span></button>}</section>}
+      {post.category === 'Offers' && <section class="article-offer"><div><span class:list={['offer-status', state.toLowerCase()]}><i></i>{state} offer</span><div class="offer-dates">{post.offer_start && <span>Starts {dateLabel(post.offer_start, true)}</span>}{post.offer_end && <span>{offerEndDateLabel(post.offer_end, post.offer_end_type, true)}</span>}</div><small>Dates shown in UTC. Check the provider’s terms before claiming.</small></div>{post.invite_code && state !== 'Expired' && <button class="code-copy" data-copy={post.invite_code}><code>{post.invite_code}</code><span>Copy code<Icon name="copy" size={14}/></span></button>}</section>}
       <div class="prose" set:html={html}></div>
       {post.link_url && <div class="article-link-box"><div><Icon name="external" size={23}/><span><strong>{post.link_label || 'Explore the link'}</strong><small>{new URL(post.link_url).hostname}</small></span></div><a class="button primary" href={post.link_url} target="_blank" rel="noopener noreferrer">{post.link_label || 'Visit website'}<Icon name="external" size={15}/></a></div>}
       {post.invite_code && post.category !== 'Offers' && <button class="code-copy standalone-code" data-copy={post.invite_code}><span>Invite code <code>{post.invite_code}</code></span><span>Copy<Icon name="copy" size={14}/></span></button>}
