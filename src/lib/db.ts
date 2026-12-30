@@ -17,7 +17,8 @@ export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<P
   const options = validateQuery(query);
   const clauses: string[] = [];
   const bindings: (string | number)[] = [];
-  if (!options.studio) { clauses.push(visible); bindings.push(new Date().toISOString()); }
+  const now = new Date().toISOString();
+  if (!options.studio) { clauses.push(visible); bindings.push(now); }
   else if (options.status === 'working') clauses.push("status <> 'archived'");
   else if (options.status) { clauses.push('status = ?'); bindings.push(options.status); }
   if (options.category) { clauses.push('category = ?'); bindings.push(options.category); }
@@ -36,11 +37,16 @@ export async function getPosts(db: D1Database, query: PostQuery = {}): Promise<P
   const where = clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '';
   // Only these hard-coded orderings and predicates can become SQL syntax.
   const direction = options.sort === 'oldest' ? 'ASC' : 'DESC';
-  const prefix = !options.studio && options.sort === 'newest' ? 'pinned DESC, ' : '';
+  // Public newest: posts first published in the last 48 hours, then older pinned posts, then the rest.
+  // Fresh pinned posts stay in the first group so they are not listed twice.
+  const freshFirst = !options.studio && options.sort === 'newest';
+  const order = freshFirst
+    ? `CASE WHEN julianday(COALESCE(published_at, created_at)) >= julianday(?) - 2 THEN 0 WHEN pinned = 1 THEN 1 ELSE 2 END, COALESCE(published_at, created_at) DESC, id DESC`
+    : `COALESCE(published_at, created_at) ${direction}, id ${direction}`;
   const results = await db.batch([
     db.prepare(`SELECT COUNT(*) AS total FROM posts${where}`).bind(...bindings),
-    db.prepare(`SELECT * FROM posts${where} ORDER BY ${prefix}COALESCE(published_at, created_at) ${direction}, id ${direction} LIMIT ? OFFSET ?`)
-      .bind(...bindings, options.limit, (options.page - 1) * options.limit),
+    db.prepare(`SELECT * FROM posts${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
+      .bind(...bindings, ...(freshFirst ? [now] : []), options.limit, (options.page - 1) * options.limit),
   ]);
   const total = Number((results[0].results[0] as { total: number }).total);
   return { posts: (results[1].results as unknown as PostRow[]).map(toPost), total, page: options.page, pages: Math.ceil(total / options.limit) };

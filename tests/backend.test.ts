@@ -457,6 +457,36 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect((await getPosts(db, { sort: 'oldest' })).posts.map(post => post.slug)).toEqual(['oldest', 'pinned-old', 'pinned-new', 'newest']);
     expect((await getPosts(db, { studio: true })).posts.map(post => post.slug)).toEqual(['newest', 'pinned-new', 'pinned-old', 'oldest']);
   });
+  it('lists posts from the last 48 hours above older pins, without repeating a fresh pin', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T12:00:00.000Z'));
+    for (const [slug, published_at, pinned] of [
+      ['fresh-new', '2026-12-30T11:00:00.000Z', false],
+      ['fresh-pin', '2026-12-29T18:00:00.000Z', true],
+      ['fresh-old', '2026-12-28T12:00:00.000Z', false],
+      ['stale-new', '2026-12-28T11:59:59.000Z', false],
+      ['stale-pin-new', '2026-12-20T00:00:00.000Z', true],
+      ['stale-pin-old', '2026-12-10T00:00:00.000Z', true],
+      ['stale-old', '2026-12-01T00:00:00.000Z', false],
+    ] as const) await createPost(db, validatePost({ ...base, slug, published_at, pinned, status: 'published' }));
+    expect((await getPosts(db)).posts.map(post => post.slug)).toEqual([
+      'fresh-new', 'fresh-pin', 'fresh-old', 'stale-pin-new', 'stale-pin-old', 'stale-new', 'stale-old',
+    ]);
+    expect((await getPosts(db, { limit: 3, page: 2 })).posts.map(post => post.slug)).toEqual([
+      'stale-pin-new', 'stale-pin-old', 'stale-new',
+    ]);
+    expect((await getPosts(db, { category: 'Thoughts' })).posts.map(post => post.slug)[0]).toBe('fresh-new');
+    expect((await getPosts(db, { sort: 'oldest' })).posts.map(post => post.slug)).toEqual([
+      'stale-old', 'stale-pin-old', 'stale-pin-new', 'stale-new', 'fresh-old', 'fresh-pin', 'fresh-new',
+    ]);
+    expect((await getPosts(db, { studio: true })).posts.map(post => post.slug)).toEqual([
+      'fresh-new', 'fresh-pin', 'fresh-old', 'stale-new', 'stale-pin-new', 'stale-pin-old', 'stale-old',
+    ]);
+    vi.setSystemTime(new Date('2026-12-30T12:00:01.000Z'));
+    expect((await getPosts(db)).posts.map(post => post.slug)).toEqual([
+      'fresh-new', 'fresh-pin', 'stale-pin-new', 'stale-pin-old', 'fresh-old', 'stale-new', 'stale-old',
+    ]);
+  });
   it('returns conflicts without overwriting existing posts', async () => {
     const first = await createPost(db, validatePost(base));
     await expect(createPost(db, validatePost(base))).rejects.toMatchObject({ status: 409 });
