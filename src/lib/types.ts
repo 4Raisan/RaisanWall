@@ -9,9 +9,11 @@ export interface Env {
 export const CATEGORIES = ['AI & tech', 'Apps', 'Games', 'Offers', 'Thoughts'] as const;
 export const FORMATS = ['markdown', 'html'] as const;
 export const STATUSES = ['draft', 'published', 'scheduled', 'archived'] as const;
+export const OFFER_END_TYPES = ['claim_by', 'free_until'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type PostFormat = (typeof FORMATS)[number];
 export type PostStatus = (typeof STATUSES)[number];
+export type OfferEndType = (typeof OFFER_END_TYPES)[number];
 
 export interface Post {
   id: string;
@@ -28,6 +30,7 @@ export interface Post {
   invite_code: string | null;
   offer_start: string | null;
   offer_end: string | null;
+  offer_end_type: OfferEndType;
   status: PostStatus;
   published_at: string | null;
   created_at: string;

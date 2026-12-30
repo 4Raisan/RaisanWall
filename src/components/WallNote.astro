@@ -3,7 +3,7 @@ import PostMark from './PostMark.astro';
 import Icon from './Icon.astro';
 import type { Post } from '../lib/types';
 import { deriveExcerpt } from '../lib/content';
-import { cardExcerpt, categoryIcons, dateLabel, offerState, relativeDate } from '../lib/display';
+import { cardExcerpt, categoryIcons, offerEndDateLabel, offerState, relativeDate } from '../lib/display';
 
 const { post, hot = false } = Astro.props as { post: Post; hot?: boolean };
 const offer = post.category === 'Offers' || post.offer_end || post.offer_start ? offerState(post.offer_start, post.offer_end) : null;
@@ -24,7 +24,7 @@ const tags = [...new Map(post.tags.map(tag => [tag.toLowerCase(), tag])).entries
   {excerpt && <p class="note-excerpt">{excerpt}</p>}
   <div class="note-badges">
     {offer && <span class:list={['note-badge', offer.toLowerCase()]}>{offer}</span>}
-    {post.offer_end && <span class="note-badge deadline">{offer === 'Expired' ? 'Ended' : 'Ends'} {dateLabel(post.offer_end)}</span>}
+    {post.offer_end && <span class="note-badge deadline">{offerEndDateLabel(post.offer_end, post.offer_end_type)}</span>}
   </div>
   <div class="note-foot">
     <div class="note-tags">{tags.map(([label, tag]) => <a href={`/?tag=${encodeURIComponent(tag)}`} data-wall-link>#{label}</a>)}</div>

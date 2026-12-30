@@ -87,10 +87,25 @@ it('migrates existing posts and indexes without losing data', () => {
   } finally { sqlite.close(); }
 });
 
+it('adds offer_end_type without changing existing post data', () => {
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    for (const migration of ['0001_init.sql', '0002_offer_lifecycle.sql', '0003_author_identity.sql', '0004_claimed.sql']) {
+      sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), 'utf8'));
+    }
+    sqlite.prepare("INSERT INTO posts(id, slug, title, body, status, published_at, offer_end) VALUES (?, ?, ?, ?, ?, ?, ?)").run('keep', 'keep', 'Original offer', 'Keep this body', 'published', '2020-01-01', '2026-12-31T00:00:00.000Z');
+    const original = sqlite.prepare('SELECT id, slug, title, body, status, published_at, offer_end, excerpt, pinned FROM posts WHERE id = ?').get('keep');
+    sqlite.exec(readFileSync(new URL('../migrations/0005_offer_end_type.sql', import.meta.url), 'utf8'));
+    expect(sqlite.prepare('SELECT id, slug, title, body, status, published_at, offer_end, excerpt, pinned FROM posts WHERE id = ?').get('keep')).toEqual(original);
+    expect(sqlite.prepare('SELECT offer_end_type FROM posts WHERE id = ?').get('keep')).toEqual({ offer_end_type: 'claim_by' });
+    expect(() => sqlite.prepare("UPDATE posts SET offer_end_type = 'later' WHERE id = ?").run('keep')).toThrow();
+  } finally { sqlite.close(); }
+});
+
 describe('post and settings validation', () => {
   it('normalizes a PostInput and derives a plain excerpt', () => {
     const post = validatePost(base);
-    expect(post).toMatchObject({ slug: 'hello-world', status: 'draft', published_at: null, tags: [], pinned: false, category: 'Thoughts', format: 'markdown' });
+    expect(post).toMatchObject({ slug: 'hello-world', status: 'draft', published_at: null, tags: [], pinned: false, category: 'Thoughts', format: 'markdown', offer_end_type: 'claim_by' });
     expect(post.excerpt).toBe('Hello A useful post & more.');
   });
   it.each([
@@ -100,7 +115,14 @@ describe('post and settings validation', () => {
     { ...base, tags: 'tag' }, { ...base, tags: Array(21).fill('a') }, { ...base, tags: [''] },
     { ...base, pinned: 1 }, { ...base, cover_image: 'data:image/svg+xml,abc' }, { ...base, link_url: 'javascript:alert(1)' },
     { ...base, offer_start: '2026-11-01', offer_end: '2026-10-01' },
+    { ...base, offer_end_type: 'ends_on' }, { ...base, offer_end_type: '' },
   ])('rejects invalid input %#', input => { expect(() => validatePost(input)).toThrow(); });
+  it('defaults offer_end_type to claim_by and keeps an explicit free_until value', () => {
+    expect(validatePost(base).offer_end_type).toBe('claim_by');
+    expect(validatePost({ ...base, offer_end_type: 'free_until' }).offer_end_type).toBe('free_until');
+    const existing: Post = { ...validatePost({ ...base, offer_end_type: 'free_until' }), id: '1', created_at: '2026-01-01', updated_at: '2026-01-01' };
+    expect(validatePost({ title: 'Still free' }, existing).offer_end_type).toBe('free_until');
+  });
   it('preserves the existing slug on title edits and accepts an explicit new slug', () => {
     const existing: Post = { ...validatePost(base), id: '1', created_at: '2026-01-01', updated_at: '2026-01-01' };
     expect(validatePost({ title: 'Changed' }, existing).slug).toBe('hello-world');
@@ -289,7 +311,7 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect((await getHotOffers(db, now)).map(post => post.slug)).toEqual(['ends-soon']);
     const ending = await getEndingOffers(db, now);
     expect(ending.map(post => post.slug)).toEqual(['ends-soon', 'ends-later']);
-    expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null });
+    expect(ending[0]).toMatchObject({ category: 'Offers', cover_image: null, offer_end_type: 'claim_by' });
     expect(Number((await getCategoryCounts(db, now)).find(row => row.category === 'Offers')?.count)).toBe(5);
   });
   it('sets and clears pinned through POST, PUT, and PATCH without unpublishing the post', async () => {
@@ -548,9 +570,36 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     expect(created.status).toBe(201);
     const { post } = await created.json() as { post: Post };
     const patched = await invoke(patchPost, jsonRequest(`/api/posts/${post.id}`, { title: 'Changed by API' }, bearer, 'PATCH'), env, { id: post.id });
-    expect((await patched.json() as { post: Post }).post.slug).toBe('api-created');
+    const patchedPost = (await patched.json() as { post: Post }).post;
+    expect(patchedPost.slug).toBe('api-created');
+    expect(patchedPost.offer_end_type).toBe('claim_by');
     expect((await invoke(deletePost, req(`/api/posts/${post.id}`, { method: 'DELETE', headers: bearer }), env, { id: post.id })).status).toBe(200);
     expect(await getPostById(db, post.id, true)).toBeNull();
+  });
+  it('stores offer_end_type through the publishing API and public reads', async () => {
+    const created = await invoke(postPost, jsonRequest('/api/posts', {
+      ...base, slug: 'free-until-offer', category: 'Offers', status: 'published',
+      offer_end: '2099-01-02T00:00:00Z', offer_end_type: 'free_until',
+    }, bearer), env);
+    expect(created.status).toBe(201);
+    const post = (await created.json() as { post: Post }).post;
+    expect(post.offer_end_type).toBe('free_until');
+    const publicRead = await invoke(detailPost, req(`/api/posts/${post.id}`), env, { id: post.id });
+    expect(publicRead.status).toBe(200);
+    expect((await publicRead.json() as { post: Post }).post.offer_end_type).toBe('free_until');
+    const listed = await invoke(listPosts, req('/api/posts?category=Offers'), env);
+    expect((await listed.json() as { posts: Post[] }).posts.find(item => item.id === post.id)?.offer_end_type).toBe('free_until');
+    const kept = await invoke(patchPost, jsonRequest(`/api/posts/${post.id}`, { title: 'Still free', expected_updated_at: post.updated_at }, bearer, 'PATCH'), env, { id: post.id });
+    expect((await kept.json() as { post: Post }).post.offer_end_type).toBe('free_until');
+    expect((await invoke(postPost, jsonRequest('/api/posts', { ...base, offer_end_type: 'later' }, bearer), env)).status).toBe(400);
+  });
+  it('treats a missing offer_end_type column as claim_by until the migration lands', async () => {
+    sqlite.exec('ALTER TABLE posts DROP COLUMN offer_end_type');
+    const created = await createPost(db, validatePost({ ...base, slug: 'legacy-offer', category: 'Offers', status: 'published', published_at: '2026-12-01', offer_end: '2026-12-18' }));
+    expect(created.offer_end_type).toBe('claim_by');
+    expect((await getPostById(db, created.id, true))?.offer_end_type).toBe('claim_by');
+    expect((await getEndingOffers(db, new Date('2026-12-15T00:00:00Z'))).map(post => post.offer_end_type)).toEqual(['claim_by']);
+    await expect(createPost(db, validatePost({ ...base, slug: 'needs-column', offer_end_type: 'free_until' }))).rejects.toMatchObject({ status: 503 });
   });
   it('atomically limits logins to five attempts per visitor for fifteen minutes', async () => {
     const now = Date.now();
@@ -728,6 +777,11 @@ describe('D1 SQL and backend endpoints using in-memory SQLite', () => {
     const expired = { ...base, status: 'published', published_at: '2020-01-01', offer_end: '2026-10-25T12:00:00Z', pinned: true };
     let remove: ReturnType<typeof vi.fn>;
     beforeEach(() => { remove = vi.fn(async () => {}); env.MEDIA = { delete: remove } as unknown as R2Bucket; });
+    it('archives free-until offers on the same end date as claim-by offers', async () => {
+      const post = await createPost(db, validatePost({ ...expired, slug: 'free-until-expired', offer_end_type: 'free_until' }));
+      await archiveExpiredOffers(env, now);
+      expect((await getPostById(db, post.id, true))?.status).toBe('archived');
+    });
     it('archives at exactly 72 hours, preserves text, and is private in lists, stats and RSS', async () => {
       const post = await createPost(db, validatePost({ ...expired, body: `Words ![Caption](${path}) **remain** ![Art](/art/a.svg) ![External](https://other.test/a.png)`, cover_image: path }));
       await archiveExpiredOffers(env, new Date(now.getTime() - 1));

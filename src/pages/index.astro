@@ -10,7 +10,7 @@ import AgentRanking from '../components/AgentRanking.astro';
 import PostMark from '../components/PostMark.astro';
 import { getCategoryCounts, getClaimed, getCodingAgentRanking, getEndingOffers, getHotOffers, getPosts, getSettings } from '../lib/db';
 import { claimedDateLabel } from '../lib/claimed';
-import { categories, categoryIcons, publicCategories, wallPageTarget } from '../lib/display';
+import { categories, categoryIcons, offerEndCountdown, publicCategories, wallPageTarget } from '../lib/display';
 import '../styles/wall.css';
 
 const db = Astro.locals.env.DB;
@@ -64,10 +64,8 @@ const description = claimedView
   ? `Browse ${title} on ${settings.site_name}${pageLabel}. ${result.posts.slice(0, 2).map(post => post.title).join(' · ')}`.slice(0, 180)
   : settings.description;
 const schema = canonicalPath === '/' ? { '@type': 'WebSite', name: settings.site_name, url: Astro.url.origin + '/' } : undefined;
-function countdown(deadline: string | null) {
-  if (!deadline) return 'Ending soon';
-  const days = Math.ceil((Date.parse(deadline || '') - now.getTime()) / 86_400_000);
-  return days <= 1 ? 'Ends within a day' : `Ends in ${days} days`;
+function countdown(deadline: string | null, type?: string | null) {
+  return offerEndCountdown(deadline, type, now.getTime());
 }
 ---
 <Layout defaultTheme={settings.default_theme} title={pageTitle} description={description} {canonicalPath} {noindex} {schema}>
@@ -131,7 +129,7 @@ function countdown(deadline: string | null) {
         {ending.map(offer => <a class="ending-note" href={`/post/${offer.slug}`}>
           <PostMark title={offer.title} image={offer.cover_image} category={offer.category} small/>
           <span>{offer.title}</span>
-          <span class="ending-count"><Icon name="clock" size={12}/>{countdown(offer.offer_end)}</span>
+          <span class="ending-count"><Icon name="clock" size={12}/>{countdown(offer.offer_end, offer.offer_end_type)}</span>
         </a>)}
       </div>
     </section>}

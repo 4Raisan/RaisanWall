@@ -35,4 +35,4 @@ For an existing deployment, recover the `DB`, `MEDIA`, and `SESSION` values from
 3. Configure ADMIN_PASSWORD, AGENT_TOKEN, and SESSION_SECRET as Worker secrets.
 4. Apply migrations with `npx wrangler d1 migrations apply DB --remote`, then run `npm run deploy`.
 
-Claimed offers live in their own table. After this feature ships, apply migration `0004_claimed.sql` on the remote database so the PopVPN Premium seed and later Studio edits persist. The GitHub deploy workflow does not apply D1 migrations.
+Claimed offers live in their own table. After this feature ships, apply migration `0004_claimed.sql` on the remote database so the PopVPN Premium seed and later Studio edits persist. Offer posts also need migration `0005_offer_end_type.sql` so `offer_end_type` (`claim_by` or `free_until`) can be stored. Until that column exists, public pages treat every offer as `claim_by`. The GitHub deploy workflow does not apply D1 migrations.

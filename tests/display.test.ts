@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classifyCover } from '../src/lib/covers';
-import { cardExcerpt, categoryClass, compactNumber, dateLabel, offerState, publicCategories, relativeDate, wallPageTarget } from '../src/lib/display';
+import { cardExcerpt, categoryClass, compactNumber, dateLabel, offerEndCountdown, offerEndDateLabel, offerEndType, offerState, publicCategories, relativeDate, wallPageTarget } from '../src/lib/display';
 
 afterEach(() => vi.useRealTimers());
 describe('wall display helpers', () => {
@@ -23,6 +23,21 @@ describe('wall display helpers', () => {
     expect(offerState('2026-10-28T12:00:00Z', '2026-10-29T12:00:00Z')).toBe('Active');
     expect(offerState(null, '2026-10-28T12:00:00Z')).toBe('Expired');
     expect(offerState(null, null)).toBe('Active');
+  });
+  it('labels claim-by and free-until end dates without changing the countdown style', () => {
+    expect(offerEndType(undefined)).toBe('claim_by');
+    expect(offerEndType('claim_by')).toBe('claim_by');
+    expect(offerEndType('free_until')).toBe('free_until');
+    expect(offerEndDateLabel('2026-01-02T00:00:00Z')).toBe('Claim by Jan 2');
+    expect(offerEndDateLabel('2026-01-02T00:00:00Z', 'claim_by')).toBe('Claim by Jan 2');
+    expect(offerEndDateLabel('2026-01-02T00:00:00Z', 'free_until')).toBe('Free until Jan 2');
+    expect(offerEndDateLabel('2026-01-02T00:00:00Z', 'free_until', true)).toBe('Free until January 2, 2026');
+    const now = Date.parse('2026-01-01T00:00:00Z');
+    expect(offerEndCountdown(null)).toBe('Ending soon');
+    expect(offerEndCountdown('2026-01-01T12:00:00Z', 'claim_by', now)).toBe('Claim within a day');
+    expect(offerEndCountdown('2026-01-03T00:00:00Z', 'claim_by', now)).toBe('Claim in 2 days');
+    expect(offerEndCountdown('2026-01-01T12:00:00Z', 'free_until', now)).toBe('Free use ends within a day');
+    expect(offerEndCountdown('2026-01-03T00:00:00Z', 'free_until', now)).toBe('Free use ends in 2 days');
   });
   it('maps category names to class-safe values', () => {
     expect(categoryClass('AI & tech')).toBe('ai');
@@ -102,7 +117,14 @@ describe('public wall defaults', () => {
     expect(banner).not.toContain('<h3');
     expect(note.indexOf('note-link')).toBeGreaterThan(note.indexOf('note-banner'));
     expect(note).toContain('Take it off the wall');
+    expect(note).toContain('offerEndDateLabel');
     expect(note).not.toContain('note-brand-name');
+    expect(post).toContain('offerEndDateLabel');
+    expect(studio).toContain('name="offer_end_type"');
+    expect(studio).toContain('offer_end_type');
+    expect(studio).toContain('claim_by');
+    expect(studio).toContain('free_until');
+    expect(editor).toContain('offer_end_type');
     expect(wall).toContain('aspect-ratio: 2.4');
     expect(wall).toContain('-webkit-line-clamp: 3');
     expect(wall).toContain('align-items: start');
